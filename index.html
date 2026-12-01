@@ -23,6 +23,7 @@
                 'mky_fade': 'fade',
                 'mky_awake': 'awake',
                 'mky_showTranslation': 'showTranslation',
+                'mky_uniformFallback': 'uniformFallback',
                 'mky_smartPitch': 'smartPitch',
                 'mky_sleep_seconds': 'sleepSeconds',
                 'mky_sleep_draft': 'sleepDraft',
@@ -1174,7 +1175,7 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
 .lc-btn:active { transform:scale(0.92); }
 .lc-btn.lc-play { width:46px;height:46px;background:var(--primary);color:#fff;font-size:18px;box-shadow:0 3px 10px rgba(233,30,99,0.28); }
 @media (max-width:400px) { .lyrics-controls { right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px)); } .lc-btn { width:36px;height:36px;font-size:15px; } .lc-btn.lc-play { width:42px;height:42px;font-size:16px; } }
-@media (min-width:900px),(min-width:640px)and (max-height:500px) { .player-content { flex-direction:row;align-items:center;justify-content:center;gap:48px;padding:0 56px;overflow:visible;margin-top:0; } .player-swipe-layer { flex-direction:row;justify-content:center;align-items:center;gap:48px;flex:0 1 auto;width:auto; } .player-left { flex:0 1 420px;width:420px;max-width:420px;min-width:0;margin-top:0;clip-path:inset(-160px -148px -160px -2000px); } .disc-stage { margin-top:calc(-24px + var(--disc-lift, -80px)); } .album-cover-wrap { width:min(100%,34vh,260px);height:auto;max-height:none;margin-top:calc(-24px + var(--disc-lift, -80px)); } .progress-container { max-width:370px; } .album-cover-wrap::before, .album-cover-peek::before { inset:-24px;filter:blur(22px); } .player-lyrics { display:block;max-width:460px;height:min(68vh,560px); } .player-lyrics-inner { padding:12px 8px; } .player-lyrics-inner .lyrics-line { font-size:18px;line-height:1.9; } #lyrics-btn { display:none; } .cover-lyric { display:none; } .main-control-btn.add-pl-btn { display:flex;color:var(--text-primary); } .sheet { left:50%;right:auto;width:min(420px,calc(100vw - 48px));bottom:calc(var(--bottom-stack) + 12px);transform:translate(-50%,16px) scale(0.97); } #pl-select-more-menu { bottom:calc(var(--bottom-stack) + 56px); } .sheet.active { transform:translate(-50%,0) scale(1); } #rate-sheet, .sheet.sheet-dock-left { left:24px;right:auto;width:min(340px,calc(100vw - 48px));bottom:auto;top:50%;transform:translateY(calc(-50% + 16px)) scale(0.97);max-height:min(62vh,520px); } .sheet.sheet-dock-left { left:calc(var(--side-tab-width) + 72px); } #rate-sheet.active, .sheet.sheet-dock-left.active { transform:translateY(-50%) scale(1); } #rate-sheet { left:auto;right:20px;top:64px;bottom:auto;width:min(300px,calc(100vw - 48px));transform:translateY(-8px) scale(0.97);transform-origin:top right; } #rate-sheet.active { transform:translateY(0) scale(1); } #player-more-menu { left:auto;right:20px;top:64px;bottom:auto;width:min(240px,calc(100vw - 48px));transform:translateY(-8px) scale(0.97);transform-origin:top right; } #player-more-menu.active { transform:translateY(0) scale(1); } .sheet.sheet-dock-topright { left:auto;right:20px;top:64px;bottom:auto;width:min(320px,calc(100vw - 48px));transform:translateY(-8px) scale(0.97);transform-origin:top right;max-height:min(62vh,520px); } .sheet.sheet-dock-topright.active { transform:translateY(0) scale(1); } .lyrics-controls { right:auto;left:24px; } #player-lyrics-inner .lyrics-line { padding:10px 0;min-height:auto;transform:none;transform-origin:left center; } #player-lyrics-inner .lyrics-line.active { transform:none;color:var(--text-primary);font-weight:500;opacity:1; } #player-lyrics-inner .lyrics-line:not(.active) { opacity:0.55; } #lyrics-page .player-header { justify-content:center; } #back-to-player-btn, #lyrics-controls { display:none!important; } #lyrics-page .lyrics-container { padding-left:clamp(40px,12vw,200px);padding-right:clamp(40px,12vw,200px); } }
+@media (min-width:900px),(min-width:640px)and (max-height:500px) { .player-content { flex-direction:row;align-items:center;justify-content:center;gap:48px;padding:0 56px;overflow:visible;margin-top:0; } .player-swipe-layer { flex-direction:row;justify-content:center;align-items:center;gap:48px;flex:0 1 auto;width:auto; } .player-left { flex:0 1 420px;width:420px;max-width:420px;min-width:0;margin-top:0;clip-path:inset(-160px -148px -160px -2000px); } .disc-stage { margin-top:calc(-24px + var(--disc-lift, -80px)); } .album-cover-wrap { width:min(100%,34vh,260px);height:auto;max-height:none;margin-top:calc(-24px + var(--disc-lift, -80px)); } .progress-container { max-width:370px; } .album-cover-wrap::before, .album-cover-peek::before { inset:-24px;filter:blur(22px); } .player-lyrics { display:block;max-width:460px;height:min(68vh,560px); } .player-lyrics-inner { padding:12px 8px; } .player-lyrics-inner .lyrics-line { font-size:18px;line-height:1.9; } #lyrics-btn { display:none; } .cover-lyric { display:none; } .main-control-btn.add-pl-btn { display:flex;color:var(--text-primary); } .sheet { left:50%;right:auto;width:min(420px,calc(100vw - 48px));bottom:calc(var(--bottom-stack) + 12px);transform:translate(-50%,16px) scale(0.97); } #pl-select-more-menu { bottom:calc(var(--bottom-stack) + 56px); } .sheet.active { transform:translate(-50%,0) scale(1); } #rate-sheet, .sheet.sheet-dock-left { left:24px;right:auto;width:min(340px,calc(100vw - 48px));bottom:auto;top:50%;transform:translateY(calc(-50% + 16px)) scale(0.97);max-height:min(62vh,520px); } .sheet.sheet-dock-left { left:calc(var(--side-tab-width) + 72px); } .sheet.sheet-dock-center { left:50%;right:auto;top:50%;bottom:auto;width:min(420px,calc(100vw - 48px));transform:translate(-50%,calc(-50% + 16px)) scale(0.97);max-height:min(70vh,560px); } .sheet.sheet-dock-center.active { transform:translate(-50%,-50%) scale(1); } #rate-sheet.active, .sheet.sheet-dock-left.active { transform:translateY(-50%) scale(1); } #rate-sheet { left:auto;right:20px;top:64px;bottom:auto;width:min(300px,calc(100vw - 48px));transform:translateY(-8px) scale(0.97);transform-origin:top right; } #rate-sheet.active { transform:translateY(0) scale(1); } #player-more-menu { left:auto;right:20px;top:64px;bottom:auto;width:min(240px,calc(100vw - 48px));transform:translateY(-8px) scale(0.97);transform-origin:top right; } #player-more-menu.active { transform:translateY(0) scale(1); } .sheet.sheet-dock-topright { left:auto;right:20px;top:64px;bottom:auto;width:min(320px,calc(100vw - 48px));transform:translateY(-8px) scale(0.97);transform-origin:top right;max-height:min(62vh,520px); } .sheet.sheet-dock-topright.active { transform:translateY(0) scale(1); } .lyrics-controls { right:auto;left:24px; } #player-lyrics-inner .lyrics-line { padding:10px 0;min-height:auto;transform:none;transform-origin:left center; } #player-lyrics-inner .lyrics-line.active { transform:none;color:var(--text-primary);font-weight:500;opacity:1; } #player-lyrics-inner .lyrics-line:not(.active) { opacity:0.55; } #lyrics-page .player-header { justify-content:center; } #back-to-player-btn, #lyrics-controls { display:none!important; } #lyrics-page .lyrics-container { padding-left:clamp(40px,12vw,200px);padding-right:clamp(40px,12vw,200px); } }
 @media (min-width:640px)and (max-height:500px) { .player-content { gap:28px;padding:4px 24px 16px;margin-top:0; } .player-swipe-layer { gap:28px; } .player-left { flex:0 0 auto;width:auto;max-width:340px;--ctrl-size:42px;--ctrl-gap:12px;clip-path:inset(-160px -124px -160px -2000px); } .disc-stage { margin-top:0; } .album-cover-wrap { width:min(46vh,230px);height:auto;max-height:none;margin-top:0; } .player-panel { width:100%; } .player-main-controls { margin:0; } .main-control-btn { font-size:18px; } .main-control-btn.play-pause { font-size:20px; } .player-lyrics { height:min(84vh,100%); } .player-lyrics-inner .lyrics-line { font-size:16px;line-height:1.8; } .album-cover-wrap::before { inset:-18px;filter:blur(18px); } .player-header { padding:8px 16px; } .player-title { padding:0 96px; } .player-song-name { font-size:15px; } .player-artist-name { font-size:12px; } }
 @media (min-width:900px),(min-width:640px)and (max-height:500px) { .main-content { padding-left:calc(var(--side-tab-width) + 24px);padding-bottom:30px; } body.has-mini-player .main-content { padding-bottom:calc(var(--mini-height) + 24px); } .header { padding-left:calc(var(--side-tab-width) + 20px); } .mini-player { left:var(--side-tab-width);right:0;bottom:0; } .fab-stack { bottom:18px; } body.has-mini-player .fab-stack { bottom:calc(var(--mini-height) + 18px); } .player-header { padding:16px 32px; } .player-title { padding:0 100px; } .player-song-name { font-size:18px; } .player-artist-name { font-size:13.5px; } .fav-page, .playlist-page, .search-results, .about-page { left:var(--side-tab-width); } .about-page { display:none; } body.settings-tab .about-page { display:flex; } }
 @media (min-width:900px),(min-width:640px)and (max-height:500px) { body #select-bar, body #pl-select-bar { left:var(--side-tab-width);right:0;width:auto;padding:8px 10px;border:none;border-top:1px solid var(--glass-edge);border-radius:0;box-shadow:var(--inset-highlight);background:var(--glass-panel-strong);-webkit-backdrop-filter:blur(var(--glass-blur-strong)) saturate(var(--glass-saturate)) brightness(var(--glass-brightness));backdrop-filter:blur(var(--glass-blur-strong)) saturate(var(--glass-saturate)) brightness(var(--glass-brightness));transform:translateY(16px);bottom:0; } body #select-bar.active, body #pl-select-bar.active { transform:translateY(0); } body.has-mini-player #select-bar, body.has-mini-player #pl-select-bar { bottom:var(--mini-height); } body .select-topbar { left:var(--side-tab-width); } }
@@ -1270,6 +1271,13 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                         <div class="settings-label">毛玻璃效果</div>
                         <label class="settings-switch">
                             <input type="checkbox" id="settings-glass" />
+                            <span class="settings-switch-track"><span class="settings-switch-dot"></span></span>
+                        </label>
+                    </div>
+                    <div class="settings-row">
+                        <div class="settings-label">歌词匀速兜底</div>
+                        <label class="settings-switch">
+                            <input type="checkbox" id="settings-uniform" checked />
                             <span class="settings-switch-track"><span class="settings-switch-dot"></span></span>
                         </label>
                     </div>
@@ -2239,6 +2247,7 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
             const settingsFade = $('#settings-fade');
             const settingsAwake = $('#settings-awake');
             const settingsGlass = $('#settings-glass');
+            const settingsUniform = $('#settings-uniform');
             const settingsSleepTimer = $('#settings-sleep-timer');
             const settingsSleepValue = $('#settings-sleep-value');
             const sleepPage = $('#sleep-page');
@@ -2592,6 +2601,7 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
             let lyricsHasTiming = false;
             let lyricsTrans = [];
             let showTranslation = true;
+            let uniformFallback = true;
             let isLyricsScrolling = true;
             let lyricsLineOffsets = [];
             let lyricsViewportH = 0;
@@ -2626,6 +2636,7 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
             const PL_KEY = 'mky_playlists';
             const THEME_KEY = 'mky_theme';
             const TRANS_KEY = 'mky_showTranslation';
+            const UNIFORM_KEY = 'mky_uniformFallback';
             const CHARTS = ['热歌榜', '新歌榜', '飙升榜', '原创榜'];
             function formatTime(sec) {
                 if (!sec || isNaN(sec)) return '0:00';
@@ -3790,6 +3801,17 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                         showToast(settingsGlass.checked ? '已开启毛玻璃' : '已关闭毛玻璃');
                     });
                     bindSwitchDrag(settingsGlass);
+                }
+                if (settingsUniform) {
+                    settingsUniform.checked = uniformFallback;
+                    settingsUniform.addEventListener('change', () => {
+                        clearSwitchDotOffset(settingsUniform);
+                        uniformFallback = settingsUniform.checked;
+                        setToggleFlag(UNIFORM_KEY, uniformFallback);
+                        showToast(uniformFallback ? '已开启歌词匀速兜底' : '已关闭歌词匀速兜底');
+                        refreshLyricsAfterPref();
+                    });
+                    bindSwitchDrag(settingsUniform);
                 }
                 if (settingsFade) {
                     settingsFade.checked = getFadeEnabled();
@@ -7552,11 +7574,12 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
             function openPlaylistPicker(song, opts) {
                 if (!song || !plPickerSheet) return;
                 pickerSong = song;
-                const placement = (opts && opts.fromPlayer) ? 'left'
+                const placement = (opts && opts.fromPlayer) ? 'modal'
                     : ((opts && opts.placement) || 'center');
                 plPickerSheet.classList.add('no-anim');
                 plPickerSheet.classList.toggle('sheet-dock-left', placement === 'left');
                 plPickerSheet.classList.toggle('sheet-dock-topright', placement === 'topright');
+                plPickerSheet.classList.toggle('sheet-dock-center', placement === 'modal');
                 renderPlaylistPicker();
                 void plPickerSheet.offsetHeight;
                 plPickerSheet.classList.remove('no-anim');
@@ -10602,6 +10625,7 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                 plPickerSheet.classList.add('no-anim');
                 plPickerSheet.classList.remove('sheet-dock-left');
                 plPickerSheet.classList.remove('sheet-dock-topright');
+                plPickerSheet.classList.remove('sheet-dock-center');
                 pickerSong = songs[0] || null;
                 const favAllIn = songs.length > 0 && songs.every(s => isFavorite(s.id));
                 const favRowHtml = favPickerRowHtml(favAllIn);
@@ -13568,13 +13592,37 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                     else groups.push({ time: t, lines: [text] });
                 });
                 groups.sort((a, b) => a.time - b.time);
+                const flat = [];
+                groups.forEach(g => g.lines.forEach(line =>
+                    flat.push({ time: g.time, text: line })));
+                const cjkRatio = (s) => {
+                    const all = String(s || '').replace(/\s/g, '');
+                    if (!all) return 0;
+                    return (all.match(/[\u4e00-\u9fa5]/g) || []).length / all.length;
+                };
+                const isKuwoCredit = (s) => isCreditLine(s) ||
+                    /著作权|版权|享有|演唱/.test(s);
+                const transMap = new Map();
+                const skip = new Set();
+                for (let i = 1; i < flat.length; i++) {
+                    const cur = flat[i];
+                    const prev = flat[i - 1];
+                    const next = flat[i + 1];
+                    if (cjkRatio(cur.text) <= 0.25 || isKuwoCredit(cur.text)) continue;
+                    if (cjkRatio(prev.text) > 0.05) continue;
+                    if (next) {
+                        if (cjkRatio(next.text) > 0.05) continue;
+                        if (Math.abs(next.time - cur.time) > 0.02) continue;
+                    }
+                    transMap.set(i - 1, cur.text);
+                    skip.add(i);
+                }
                 const rows = [];
                 const trans = [];
-                groups.forEach(g => {
-                    g.lines.forEach(line => {
-                        rows.push({ time: g.time, text: line });
-                        trans.push('');
-                    });
+                flat.forEach((x, i) => {
+                    if (skip.has(i)) return;
+                    rows.push({ time: x.time, text: x.text });
+                    trans.push(transMap.get(i) || '');
                 });
                 if (!rows.length) throw new Error('酷我无歌词');
                 return { rows: rows, trans: trans, timed: true };
@@ -14235,6 +14283,17 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                     showTranslation = saved === null ? true : saved === '1';
                 } catch (_) { showTranslation = true; }
             }
+            function loadUniformPref() {
+                try {
+                    const saved = MKYStore.get(UNIFORM_KEY);
+                    uniformFallback = saved === null ? true : saved === '1';
+                } catch (_) { uniformFallback = true; }
+            }
+            function refreshLyricsAfterPref() {
+                if (!isAnyLyricsVisible()) return;
+                const t = getPlaybackTime();
+                if (t >= 0) updateLyrics(t);
+            }
             function renderLyrics() {
                 lyricsLines = [];
                 lyricsLineOffsets = [];
@@ -14347,6 +14406,9 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
             let lyricsTickRaf = null;
             let isProgrammaticScroll = false;
             let deskLyricsProgrammatic = false;
+            let mainProgrammaticAt = 0;
+            let deskProgrammaticAt = 0;
+            const PROGRAMMATIC_SCROLL_WINDOW = 90;
             let playbackTimeSource = null;
             function getPlaybackTime() {
                 if (playbackTimeSource) return playbackTimeSource();
@@ -14608,7 +14670,8 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                 let p = 0;
                 if (line) {
                     p = coverLineProgress(line, idx, currentTime);
-                    setScan(coverLyricText.firstElementChild || coverLyricText, p);
+                    const scanP = (!uniformFallback && !hasCharTiming(line)) ? 1 : p;
+                    setScan(coverLyricText.firstElementChild || coverLyricText, scanP);
                 } else if (!coverLyricScroll) {
                     return;
                 }
@@ -14722,6 +14785,8 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                 let progress;
                 if (hasCharTiming(line)) {
                     progress = charProgressOf(line, currentTime);
+                } else if (!uniformFallback) {
+                    progress = 1;
                 } else {
                     const next = lyricsData[idx + 1];
                     progress = next
@@ -14913,7 +14978,6 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                     const stopped = dist < REST_DIST && Math.abs(vel) < REST_VEL;
                     markProgrammatic(true);
                     writePos(stopped ? ctrl.target : pos);
-                    requestAnimationFrame(() => { markProgrammatic(false); });
                     if (stopped) {
                         pos = ctrl.target;
                         vel = 0;
@@ -14928,13 +14992,19 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
             const mainSpring = createSpringScroller(
                 () => lyricsContainer.scrollTop,
                 (v) => { lyricsContainer.scrollTop = v; },
-                (v) => { isProgrammaticScroll = v; },
+                (v) => {
+                    isProgrammaticScroll = v;
+                    if (v) mainProgrammaticAt = performance.now();
+                },
                 SPRING_MAIN
             );
             const deskSpring = createSpringScroller(
                 () => playerLyricsInner.scrollTop,
                 (v) => { playerLyricsInner.scrollTop = v; },
-                (v) => { deskLyricsProgrammatic = v; },
+                (v) => {
+                    deskLyricsProgrammatic = v;
+                    if (v) deskProgrammaticAt = performance.now();
+                },
                 SPRING_DESK
             );
             function seekLyricsTo(targetTop) {
@@ -17289,7 +17359,9 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                 }, LYRICS_RESUME_DELAY);
             }
             lyricsContainer.addEventListener('scroll', () => {
-                if (isProgrammaticScroll) return;
+                if (isProgrammaticScroll
+                    && performance.now() - mainProgrammaticAt < PROGRAMMATIC_SCROLL_WINDOW) return;
+                isProgrammaticScroll = false;
                 isLyricsScrolling = false;
                 mainSpring.stop();
                 if (isTouchDragging(lyricsContainer)) return;
@@ -17302,7 +17374,9 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
             });
             if (playerLyricsInner) {
                 playerLyricsInner.addEventListener('scroll', () => {
-                    if (deskLyricsProgrammatic) return;
+                    if (deskLyricsProgrammatic
+                        && performance.now() - deskProgrammaticAt < PROGRAMMATIC_SCROLL_WINDOW) return;
+                    deskLyricsProgrammatic = false;
                     isLyricsScrolling = false;
                     deskSpring.stop();
                     if (isTouchDragging(playerLyricsInner)) return;
@@ -17516,6 +17590,7 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                 loadPlaylists();
                 loadFailedIds();
                 loadTranslationPref();
+                loadUniformPref();
                 bindMediaSession();
                 playHistory = loadPlayHistory();
                 renderSearchHistory();
@@ -17540,9 +17615,11 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                     if (params.size === 0) return;
                     const get = (k) => { const v = params.get(k); return v == null ? '' : v.trim(); };
                     const parseSpeed = (s) => {
-                        const n = parseFloat(s);
-                        if (!isFinite(n) || n < 0.5 || n > 3) return 0;
-                        return Math.floor(n * 10 + 1e-9) / 10;
+                        const str = String(s == null ? '' : s).trim();
+                        if (!/^\d+(?:\.\d)?$/.test(str)) return 0;
+                        const n = Number(str);
+                        if (!isFinite(n) || n < 0.4 || n > 3) return 0;
+                        return n;
                     };
                     const run = async () => {
                         const mvid = get('mvid');
