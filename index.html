@@ -14074,8 +14074,16 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                            transRows[ti].time < t - TRANS_MATCH_TOL) ti++;
                     if (ti < transRows.length &&
                         Math.abs(transRows[ti].time - t) <= TRANS_MATCH_TOL) {
-                        out[i] = transRows[ti].text;
-                        ti++;
+                        // 翻译若离下一行原文更近则留给下一行，避免漏译行被上一行抢走
+                        let ni = i + 1;
+                        while (ni < rows.length && isCreditLine(rows[ni].text)) ni++;
+                        const stealsNext = ni < rows.length &&
+                            Math.abs(transRows[ti].time - rows[ni].time) <
+                            Math.abs(transRows[ti].time - t);
+                        if (!stealsNext) {
+                            out[i] = transRows[ti].text;
+                            ti++;
+                        }
                     }
                 }
                 const hit = out.filter(t => !!t).length;
