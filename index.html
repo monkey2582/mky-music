@@ -11647,7 +11647,15 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                         songs = head ? [head] : [];
                         if (!songs.length) throw new Error('ID 无结果');
                     } else {
-                        songs = await searchSongs(q);
+                        const onLate = (lateQ, lateSongs) => {
+                            if (lateQ !== q || resultsQuery !== q || resultsTab !== 'song') return;
+                            const hit = resultsCache.song;
+                            if (hit && hit.query === q) hit.data = lateSongs;
+                            if (!searchResults || !searchResults.classList.contains('active')) return;
+                            if (resultsList && resultsList.scrollTop > 200) return;
+                            renderSongResults(lateSongs);
+                        };
+                        songs = await searchSongs(q, onLate);
                     }
                     if (searchToken !== searchSeq) return;
                     resultsCache.song = { query: q, data: songs };
@@ -12695,7 +12703,7 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                     added++;
                 });
             }
-            async function searchSongs(q) {
+            async function searchSongs(q, onLate) {
                 const xfabeTask = async () => {
                     const d = await xfabeGet(XFABE_BASE + '/search?search=' +
                         encodeURIComponent(q) + '&limit=50');
@@ -12745,13 +12753,17 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                     }
                 };
                 const songs = (await neteaseTask().catch(() => [])) || [];
-                const kuwoRows = songs.length
-                    ? await Promise.race([
-                        kuwoTask(),
-                        new Promise((res) => setTimeout(() => res(null), HEAD_GRACE_MS))
-                      ]).catch(() => null)
-                    : await kuwoTask().catch(() => null);
-                if (kuwoRows) mergeKuwoRows(q, kuwoRows, songs);
+                if (songs.length) {
+                    // 网易云优先：先出结果，酷我慢源后台补拉，拿到后合并并通知刷新
+                    kuwoTask().then((kuwoRows) => {
+                        if (!kuwoRows) return;
+                        mergeKuwoRows(q, kuwoRows, songs);
+                        if (typeof onLate === 'function') onLate(q, songs);
+                    }).catch(() => {});
+                } else {
+                    const kuwoRows = await kuwoTask().catch(() => null);
+                    if (kuwoRows) mergeKuwoRows(q, kuwoRows, songs);
+                }
                 if (!songs.length) throw new Error('搜索无结果');
                 try {
                     await enrichPicIds(songs.filter(s => {
