@@ -396,7 +396,7 @@
 html { height:100%;overflow:hidden;overscroll-behavior:none; }
 body::before { content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(120% 80% at 12% 0%,rgba(255,255,255,0.045) 0%,rgba(255,255,255,0) 62%),radial-gradient(110% 75% at 92% 100%,rgba(0,0,0,0.055) 0%,rgba(0,0,0,0) 60%); }
 :root[data-theme=light] body::before { background:radial-gradient(120% 80% at 12% 0%,rgba(255,255,255,0.72) 0%,rgba(255,255,255,0) 62%),radial-gradient(110% 75% at 92% 100%,rgba(0,0,0,0.045) 0%,rgba(0,0,0,0) 60%); }
-#panel-chart, .search-results, .mine-list, .playlist-page, .fav-page, .mini-player, .lyrics-page, .player-lyrics { -webkit-user-select:none;-moz-user-select:none;user-select:none;-webkit-touch-callout:none; }
+#panel-home, .search-results, .mine-list, .playlist-page, .fav-page, .mini-player, .lyrics-page, .player-lyrics { -webkit-user-select:none;-moz-user-select:none;user-select:none;-webkit-touch-callout:none; }
 html, body { -webkit-user-select:none;-moz-user-select:none;-ms-user-select:none;user-select:none;-webkit-touch-callout:none; }
 .search-input, .fav-header-search .search-input, textarea, input { -webkit-user-select:text;-moz-user-select:text;user-select:text;-webkit-touch-callout:default; }
 body { background:var(--bg-body);color:var(--text-primary);height:100vh;height:100dvh;overflow:hidden;display:flex;flex-direction:column;position:relative;padding-bottom:0;font-weight:400;letter-spacing:0.01em;transition:padding-bottom 0.4s cubic-bezier(0.25,0.46,0.45,0.94),background-color 0.45s ease,color 0.45s ease; }
@@ -407,6 +407,7 @@ body.has-mini-player { padding-bottom:0; }
 .tab-items { display:flex;flex:1;align-items:stretch; }
 .tab-item { flex:1;border:none;background:transparent;color:var(--text-secondary);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer;font-size:11px;letter-spacing:0.4px;transition:color 0.22s ease;padding:0; }
 .tab-item .tab-icon { font-size:19px;line-height:1;transition:transform 0.22s cubic-bezier(0.34,1.56,0.64,1); }
+.tab-item .tab-icon i.fa-home { font-size:0.9em; }
 .tab-item.active { color:var(--primary); }
 .tab-item.active .tab-icon { transform:translateY(-1px) scale(1.12); }
 .tab-item:active .tab-icon { transform:scale(0.9); }
@@ -476,7 +477,7 @@ body.mine-tab .search-btn { display:none; }
 .mine-row { display:flex;align-items:center;gap:14px;padding:10px 12px;border-radius:14px;background:var(--surface-raised);border:1px solid var(--border-subtle);cursor:pointer;transition:background 0.2s,border-color 0.2s; }
 .mine-row.selected { background:rgba(233,30,99,0.10);border-color:rgba(233,30,99,0.42); }
 .mine-row.selected .mine-cover::after { content:"\f00c";font-family:"Font Awesome 6 Free","Font Awesome 6 Brands","FontAwesome";font-weight:900;position:absolute;top:3px;right:3px;width:18px;height:18px;display:flex;align-items:center;justify-content:center;font-size:10px;color:#fff;background:var(--primary);border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,0.35); }
-.mine-cover { position:relative;width:56px;height:56px;border-radius:12px;overflow:hidden;flex-shrink:0;background:var(--surface-input); }
+.mine-cover { position:relative;width:56px;height:56px;border-radius:12px;overflow:hidden;flex-shrink:0;background:var(--surface-input);border:1px solid var(--glass-edge); }
 .mine-cover img { width:100%;height:100%;object-fit:cover;display:block; }
 .mine-cover .mine-cover-fallback { position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-size:20px;color:var(--text-faint); }
 .mine-cover.no-cover .mine-cover-fallback { display:flex; }
@@ -543,7 +544,7 @@ html.no-glass .pl-pick-check { transition:all 0.2s; }
 body.has-mini-player .main-content { padding-bottom:calc(var(--tab-height) + env(safe-area-inset-bottom,0px) + var(--mini-height) + 12px); }
 .main-content.hidden { opacity:0;pointer-events:none;position:absolute; }
 .chart-header { display:flex;align-items:center;gap:18px;margin-bottom:28px;padding:16px 18px;background:var(--surface-raised);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid var(--border-subtle);border-radius:var(--card-radius); }
-.chart-cover { width:80px;height:80px;border-radius:12px;object-fit:cover;box-shadow:var(--shadow-thumb);flex-shrink:0; }
+.chart-cover { width:80px;height:80px;border-radius:12px;object-fit:cover;border:1px solid var(--glass-edge);flex-shrink:0; }
 .chart-info h2 { font-size:20px;font-weight:600;margin-bottom:4px;letter-spacing:-0.3px; }
 .chart-info p { color:var(--text-secondary);font-size:13px;line-height:1.5; }
 .song-list { list-style:none;display:flex;flex-direction:column;gap:6px; }
@@ -682,7 +683,7 @@ body.has-mini-player .main-content { padding-bottom:calc(var(--tab-height) + env
 #history-page .fav-header { flex-shrink:0;padding:14px 16px; }
 #history-page .fav-scroll { padding-top:calc(var(--fav-header-h, 58px) + 8px);position:relative;z-index:1; }
 #history-page .pl-summary { padding:2px 16px 10px;gap:12px; }
-#history-page .pl-summary-cover { width:58px;height:58px;border-radius:12px; }
+#history-page .pl-summary-cover { width:72px;height:72px;border-radius:14px; }
 #history-page .pl-summary-cover .mine-cover-fallback { font-size:24px; }
 #history-page .pl-summary-cover .fb-empty { display:none; }
 #history-page .pl-summary-cover.is-empty .fb-empty { display:block; }
@@ -1089,7 +1090,7 @@ html.no-glass .lyrics-veil-blur-3 { -webkit-backdrop-filter:blur(18px) saturate(
 .about-social-btn:active { color:var(--primary); }
 .about-copyright { font-size:12px;line-height:1.9;color:var(--text-faint); }
 .pl-summary { display:flex;align-items:center;gap:14px;padding:4px 16px 14px;flex-shrink:0; }
-.pl-summary-cover { position:relative;width:72px;height:72px;border-radius:14px;overflow:hidden;flex-shrink:0;background:var(--surface-input);box-shadow:var(--shadow-float); }
+.pl-summary-cover { position:relative;width:72px;height:72px;border-radius:14px;overflow:hidden;flex-shrink:0;background:var(--surface-input);border:1px solid var(--glass-edge); }
 .pl-summary-cover img { width:100%;height:100%;object-fit:cover;display:block; }
 .pl-summary-cover .mine-cover-fallback { position:absolute;inset:0;display:none;align-items:center;justify-content:center;font-size:24px;color:var(--text-faint); }
 .pl-summary-cover.no-cover img { display:none; }
@@ -1218,7 +1219,7 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
         </div>
     </header>
     <main class="main-content" id="main-content">
-        <section class="tab-panel active" id="panel-chart">
+        <section class="tab-panel active" id="panel-home">
             <div class="chart-switch" id="chart-switch"></div>
             <div class="chart-header">
                 <img alt="" class="chart-cover" id="chart-cover" />
@@ -1362,9 +1363,9 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
             <span class="tab-brand-name">MKY音乐</span>
         </button>
         <div class="tab-items" id="tab-items">
-            <button class="tab-item active" data-tab="chart">
-                <span class="tab-icon"><i class="fas fa-chart-bar"></i></span>
-                <span>榜单</span>
+            <button class="tab-item active" data-tab="home">
+                <span class="tab-icon"><i class="fas fa-home"></i></span>
+                <span>首页</span>
             </button>
             <button class="tab-item" data-tab="mine">
                 <span class="tab-icon"><i class="fas fa-list-ul"></i></span>
@@ -2646,7 +2647,7 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
             let pendingPauseAfterSeek = false;
             let savePlaybackTimer = null;
             let toastTimer = null;
-            let activeTab = 'chart';
+            let activeTab = 'home';
             let activeChart = '热歌榜';
             let searchSeq = 0;
             let playlists = [];
@@ -4839,7 +4840,7 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                 syncHeaderHeight();
             }
             function switchTab(tab) {
-                if (tab !== 'chart' && tab !== 'mine' && tab !== 'settings') tab = 'chart';
+                if (tab !== 'home' && tab !== 'mine' && tab !== 'settings') tab = 'home';
                 const prevTab = activeTab;
                 activeTab = tab;
                 $$('.tab-item').forEach(el => {
@@ -17686,7 +17687,7 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                 setQueue(hotSongs.slice(), 'chart', { chart: activeChart });
                 if (idx >= 0) currentIndex = idx;
                 else currentIndex = -1;
-                if (activeTab === 'chart' && !mainContent.classList.contains('hidden')) {
+                if (activeTab === 'home' && !mainContent.classList.contains('hidden')) {
                     renderSongList(hotSongs, songList, { from: 'chart', showMore: true });
                 }
             }
@@ -17695,7 +17696,7 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                 clearTimeout(renderListTimer);
                 renderListTimer = setTimeout(() => {
                     if (mainContent.classList.contains('hidden')) return;
-                    if (activeTab !== 'chart') return;
+                    if (activeTab !== 'home') return;
                     if (!hotSongs.length) return;
                     if (chartLoading) return;
                     renderSongList(hotSongs, songList, { from: 'chart', showMore: true });
@@ -17731,7 +17732,7 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                 setMiniPlayerVisible(false);
                 syncVolumeIcons();
                 mvSyncVolIcon();
-                activeTab = 'chart';
+                activeTab = 'home';
                 activeChart = CHARTS[0];
                 renderChartChips();
                 switchTab(activeTab);
