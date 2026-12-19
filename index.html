@@ -12683,12 +12683,47 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                 return String(s || '').split(/[\/&,、;；]/)
                     .map(t => normName(t)).filter(Boolean);
             }
+            const songKeyOf = (s) => String((s && s.name) || '').trim() + '|'
+                + String((s && s.artistsname) || '').trim();
+            function pickNameHead(rows, q) {
+                const list = (rows || []).slice(0, 6);
+                if (!list.length) return null;
+                const qPlain = String(q || '').trim();
+                const qBad = VERSION_BAD.test(q);
+                let best = list[0];
+                let bestScore = -Infinity;
+                list.forEach((r, i) => {
+                    const nm = String((r && r.name) || '').trim();
+                    let sc = -i * 2;
+                    if (nm && (nm === qPlain || nm.indexOf(qPlain) >= 0 || qPlain.indexOf(nm) >= 0)) sc += 40;
+                    if (VERSION_BAD.test(nm)) {
+                        if (!qBad) sc -= 50;
+                    } else {
+                        sc += 10;
+                    }
+                    const d = Number(r && r.duration) || 0;
+                    if (d && (d < 60000 || d > 600000)) sc -= 30;
+                    if (sc > bestScore) { bestScore = sc; best = r; }
+                });
+                return best;
+            }
+            function isHeadCovered(head, songs) {
+                if (!head || !String(head.name || '').trim()) return false;
+                const key = songKeyOf(head);
+                return songs.some(s => songKeyOf(s) === key);
+            }
+            function insertSearchHead(head, songs) {
+                const key = songKeyOf(head);
+                for (let i = songs.length - 1; i >= 0; i--) {
+                    if (songKeyOf(songs[i]) === key) songs.splice(i, 1);
+                }
+                songs.unshift(head);
+            }
             function mergeKuwoRows(q, rows, songs) {
                 if (!rows || !rows.length) return;
                 const qn = normName(q);
                 const qBad = VERSION_BAD.test(q);
-                const have = new Set(songs.map(
-                    s => normName(s.name) + '|' + normName(s.artistsname)));
+                const have = new Set(songs.map(songKeyOf));
                 let added = 0;
                 rows.forEach((r) => {
                     if (added >= 12) return;
@@ -12696,7 +12731,7 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                     if (!n) return;
                     if (!(n === qn || n.indexOf(qn) >= 0 || qn.indexOf(n) >= 0)) return;
                     if (!qBad && VERSION_BAD.test(String(r.name || ''))) return;
-                    const k = normName(r.name) + '|' + normName(r.artistsname);
+                    const k = songKeyOf(r);
                     if (have.has(k)) return;
                     have.add(k);
                     songs.push(r);
@@ -12743,26 +12778,41 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                         }
                     }
                 };
-                const kuwoTask = async () => {
+                const headTask = async () => {
                     try {
                         const rows = await kuwoSearchTask(q);
-                        return (rows && rows.length) ? rows : null;
+                        return (rows && rows.length)
+                            ? { head: pickNameHead(rows, q), rows: rows } : null;
                     } catch (e) {
                         console.warn('酷我搜索失败：', e && e.message);
                         return null;
                     }
                 };
+                const headP = headTask();
                 const songs = (await neteaseTask().catch(() => [])) || [];
-                if (songs.length) {
-                    // 网易云优先：先出结果，酷我慢源后台补拉，拿到后合并并通知刷新
-                    kuwoTask().then((kuwoRows) => {
-                        if (!kuwoRows) return;
-                        mergeKuwoRows(q, kuwoRows, songs);
+                let head;
+                if (!songs.length) {
+                    head = await headP.catch(() => null);
+                } else {
+                    head = await Promise.race([
+                        headP,
+                        new Promise((res) => setTimeout(() => res(undefined), HEAD_GRACE_MS))
+                    ]);
+                }
+                const applyHead = (late) => {
+                    if (!late) return;
+                    if (late.head && !isHeadCovered(late.head, songs)) {
+                        insertSearchHead(late.head, songs);
+                    }
+                    mergeKuwoRows(q, late.rows, songs);
+                };
+                if (head === undefined) {
+                    headP.then((late) => {
+                        applyHead(late);
                         if (typeof onLate === 'function') onLate(q, songs);
                     }).catch(() => {});
-                } else {
-                    const kuwoRows = await kuwoTask().catch(() => null);
-                    if (kuwoRows) mergeKuwoRows(q, kuwoRows, songs);
+                } else if (head) {
+                    applyHead(head);
                 }
                 if (!songs.length) throw new Error('搜索无结果');
                 try {
