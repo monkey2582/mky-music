@@ -4914,11 +4914,6 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                 '原创榜': 100
             };
             const chartCache = {};
-            function chartPlaylistUrl(name) {
-                const id = CHART_PLAYLIST_IDS[name] || CHART_PLAYLIST_IDS['热歌榜'];
-                return 'https://music.163.com/api/v6/playlist/detail?id=' + id +
-                    '&n=' + (CHART_LIMITS[name] || 100) + '&s=0';
-            }
             function mapChartSong(t) {
                 const arts = (t && (t.ar || t.artists)) || [];
                 const al = (t && (t.al || t.album)) || {};
@@ -4942,7 +4937,9 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
             async function fetchChartPlaylist(name) {
                 const key = CHART_PLAYLIST_IDS[name] ? name : '热歌榜';
                 if (chartCache[key]) return chartCache[key];
-                const url = chartPlaylistUrl(key);
+                const url = 'https://music.163.com/api/v6/playlist/detail?id=' +
+                    CHART_PLAYLIST_IDS[key] +
+                    '&n=' + (CHART_LIMITS[key] || 100) + '&s=0';
                 let data = null;
                 let lastErr = null;
                 for (let i = 0; i < 2; i++) {
@@ -4991,12 +4988,7 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                         <h2>${esc(data.listName || name)}</h2>
                         <p>${esc(data.listDesc || '网易' + name + ' · 每日更新')}</p>
                     `;
-                    const songs = (data.songs || []).map((song) => {
-                        if (song && song.url && !isUsableAudioUrl(song.url)) {
-                            song.url = '';
-                        }
-                        return song;
-                    });
+                    const songs = data.songs || [];
                     hotSongs = songs;
                     renderSongList(songs, songList, { from: 'chart', showMore: true });
                     if (pendingQueueRestore) {
@@ -11070,21 +11062,6 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                         });
                     }
                 }
-                const xf = XFABE_BASE + '/music?type=json&id=' +
-                    encodeURIComponent(song.id);
-                if (!tried.has(xf)) {
-                    tasks.push(() => {
-                        markCoverTried(key, xf);
-                        xfabeGet(xf).then(d => {
-                            const raw = d && d.data && d.data.picurl;
-                            if (!raw) { next(); return; }
-                            const real = normalizeCoverUrl(raw);
-                            if (tried.has(real)) { next(); return; }
-                            markCoverTried(key, real);
-                            loadIntoEl(real, next);
-                        }).catch(() => next());
-                    });
-                }
                 let idx = 0;
                 function next() {
                     if (idx >= tasks.length) return;
@@ -11844,7 +11821,6 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                     clearTimeout(timer);
                 }
             }
-            const XFABE_BASE = 'https://node.api.xfabe.com/api/wangyi';
             const GD_BASE = 'https://music-api.gdstudio.xyz/api.php';
             const METING_BASE = 'https://api.qijieya.cn/meting/';
             const KUWO_API = 'https://oiapi.net/api/Kuwo';
@@ -12278,45 +12254,6 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                     if (score > bestScore) { bestScore = score; best = item; }
                 }
                 return bestScore > 0 ? best : (list.find(x => x.picId) || null);
-            }
-            async function xfabeGet(path) {
-                const data = await fetchDirectOrProxy(path, { timeout: RACE_TIMEOUT });
-                if (!data || data.code !== 200) {
-                    throw new Error((data && data.msg) || 'xfabe 返回异常');
-                }
-                return data;
-            }
-            function raceFirst(tasks, label) {
-                if (!tasks.length) return Promise.reject(new Error((label || '请求') + '：无可用源'));
-                return new Promise((resolve, reject) => {
-                    let pending = tasks.length;
-                    const errors = [];
-                    tasks.forEach((task, i) => {
-                        Promise.resolve()
-                            .then(task)
-                            .then(res => {
-                                if (pending <= 0) return;
-                                pending = -1;
-                                resolve(res);
-                            })
-                            .catch(e => {
-                                if (pending <= 0) return;
-                                errors.push((e && e.message) || String(e));
-                                if (--pending === 0) {
-                                    reject(new Error((label || '请求') + '全部失败（' +
-                                        errors.filter(Boolean).join('；') + '）'));
-                                }
-                            });
-                    });
-                });
-            }
-            async function primaryThenRace(primaryTask, backupTasks, label) {
-                try {
-                    return await primaryTask();
-                } catch (e) {
-                    console.warn((label || '') + ' 主源失败，转备用池：', e && e.message);
-                }
-                return raceFirst(backupTasks, label);
             }
             function gdSearchTask(q) {
                 return async () => {
@@ -12800,44 +12737,15 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                 });
             }
             async function searchSongs(q, onLate) {
-                const xfabeTask = async () => {
-                    const d = await xfabeGet(XFABE_BASE + '/search?search=' +
-                        encodeURIComponent(q) + '&limit=50');
-                    const list = (d.data && d.data.songs) || [];
-                    const rows = list.map(s => {
-                        const arts = normalizeArtistList(s.artists, s.artistsname);
-                        return {
-                            id: s.id,
-                            name: s.name,
-                            artistsname: arts.map(a => a.name).join('/'),
-                            artists: arts,
-                            album: s.album || '',
-                            duration: s.duration || 0,
-                            picurl: s.picurl || '',
-                            picId: s.pic_id || s.picId || '',
-                            picIdExact: !!(s.pic_id || s.picId)
-                        };
-                    });
-                    if (!rows.length) throw new Error('xfabe 搜索无结果');
-                    return rows;
-                };
                 const neteaseTask = async () => {
+                    let rows = [];
                     try {
-                        const rows = await gdSearchTask(q)();
-                        if (rows.some(s => s.picIdExact)) return rows;
-                        try {
-                            return await xfabeTask();
-                        } catch (e2) {
-                            return await neteaseSearchSongs(q, 50);
-                        }
+                        rows = await gdSearchTask(q)();
                     } catch (e) {
-                        console.warn('gdstudio 搜索失败，转 xfabe：', e && e.message);
-                        try {
-                            return await xfabeTask();
-                        } catch (e2) {
-                            return await neteaseSearchSongs(q, 50);
-                        }
+                        console.warn('gdstudio 搜索失败，转网易搜索：', e && e.message);
                     }
+                    if (rows.some(s => s.picIdExact)) return rows;
+                    return await neteaseSearchSongs(q, 50);
                 };
                 const headTask = async () => {
                     try {
@@ -13025,8 +12933,6 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
             function isUsableAudioUrl(u) {
                 if (!u || typeof u !== 'string') return false;
                 if (!/^https?:\/\//i.test(u)) return false;
-                if (/node\.api\.xfabe\.com/i.test(u)) return false;
-                if (/\/api\/wangyi\//i.test(u)) return false;
                 if (/music\.163\.com\/song\/media\/outer\/url/i.test(u)) return false;
                 return true;
             }
@@ -13625,13 +13531,6 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                     }
                     return { url: r.url };
                 };
-                const byXfabe = async () => {
-                    const d = await xfabeGet(XFABE_BASE + '/music?type=json&id=' +
-                        encodeURIComponent(id));
-                    const src = d.data && d.data.picurl;
-                    if (!src) throw new Error('xfabe 未返回封面');
-                    return { url: normalizeCoverUrl(src) };
-                };
                 const byGd = async () => {
                     const pid = (song && song.picIdExact && song.picId)
                         ? song.picId
@@ -13640,7 +13539,12 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                     const r = await gdCoverTask(id, pid);
                     return { url: normalizeCoverUrl(r.url) };
                 };
-                return primaryThenRace(byNetease, [byXfabe, byGd], '封面');
+                try {
+                    return await byNetease();
+                } catch (e) {
+                    console.warn('网易封面失败，转 gdstudio：', e && e.message);
+                }
+                return await byGd();
             }
             async function proxiedText(target, timeoutMs) {
                 const ctrl = new AbortController();
