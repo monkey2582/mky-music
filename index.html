@@ -2637,6 +2637,7 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
             let lyricsId = null;
             let lyricsHasTiming = false;
             let lyricsTrans = [];
+            let lyricsTransKind = '';
             let showTranslation = true;
             let uniformFallback = true;
             let isLyricsScrolling = true;
@@ -14153,6 +14154,23 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                 }
                 return hit > 0 ? out : null;
             }
+            function pickLyricTransRows(data, rows) {
+                if (!data || !rows || rows.length === 0) {
+                    return { trans: [], kind: '' };
+                }
+                const transRaw = (data.ytlrc && data.ytlrc.lyric) ||
+                                 (data.tlyric && data.tlyric.lyric) ||
+                                 (data.rlyric && data.rlyric.lyric) ||
+                                 pickTransRaw(data);
+                const trans = transRowsOf(transRaw, rows);
+                if (trans.some(t => !!t)) return { trans, kind: 'trans' };
+                const romaRaw = (data.romalrc && data.romalrc.lyric) || '';
+                if (romaRaw) {
+                    const roma = transRowsOf(romaRaw, rows);
+                    if (roma.some(t => !!t)) return { trans: roma, kind: 'roma' };
+                }
+                return { trans: [], kind: '' };
+            }
             let neteaseLyricMemo = new Map();
             function neteaseLyric(id) {
                 const key = String(id);
@@ -14179,13 +14197,11 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                 if (rawYrc) {
                     const rows = parseYRC(rawYrc);
                     if (rows.length) {
-                        const transRaw = (data.ytlrc && data.ytlrc.lyric) ||
-                                         (data.tlyric && data.tlyric.lyric) ||
-                                         (data.rlyric && data.rlyric.lyric) ||
-                                         pickTransRaw(data);
+                        const picked = pickLyricTransRows(data, rows);
                         return {
                             rows,
-                            trans: transRowsOf(transRaw, rows),
+                            trans: picked.trans,
+                            transKind: picked.kind,
                             timed: true
                         };
                     }
@@ -14198,11 +14214,13 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                 if (!raw) throw new Error('网易云未返回歌词');
                 const rows = parseLyrics(raw);
                 if (rows.length === 0) throw new Error('歌词解析为空');
-                const transRaw = (data.tlyric && data.tlyric.lyric) ||
-                                 (data.rlyric && data.rlyric.lyric) ||
-                                 pickTransRaw(data);
-                const trans = transRowsOf(transRaw, rows);
-                return { rows, trans, timed: false };
+                const picked = pickLyricTransRows(data, rows);
+                return {
+                    rows,
+                    trans: picked.trans,
+                    transKind: picked.kind,
+                    timed: false
+                };
             }
             const lyricCache = new Map();
             const lyricInflight = new Map();
@@ -14219,6 +14237,7 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                 const applyEntry = (entry) => {
                     lyricsData = entry.rows;
                     lyricsTrans = entry.trans || [];
+                    lyricsTransKind = entry.transKind || '';
                     lyricsHasTiming = entry.timed !== false;
                     renderLyrics();
                     syncTransButtons();
@@ -14239,12 +14258,14 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                     activeLyricIdx = -1;
                     lyricsHasTiming = false;
                     lyricsTrans = [];
+                    lyricsTransKind = '';
                     syncTransButtons();
                     setLyricsPlaceholder('歌词加载中...', false);
                     const show = (picked) => {
                         if (lyricsId !== id) return false;
                         lyricsData = picked.rows;
                         lyricsTrans = picked.trans || [];
+                        lyricsTransKind = picked.transKind || '';
                         lyricsHasTiming = picked.timed !== false;
                         renderLyrics();
                         syncTransButtons();
@@ -14284,10 +14305,14 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                                     lyricsData, picked.rows, picked.trans);
                                 if (merged) {
                                     lyricsTrans = merged;
+                                    lyricsTransKind = picked.transKind || '';
                                     applyTranslationText();
                                     syncTransButtons();
                                     const cached = lyricCache.get(id);
-                                    if (cached) cached.trans = merged;
+                                    if (cached) {
+                                        cached.trans = merged;
+                                        cached.transKind = lyricsTransKind;
+                                    }
                                 }
                             }
                             return;
@@ -14296,6 +14321,7 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                         cacheLyrics(id, {
                             rows: picked.rows,
                             trans: picked.trans || [],
+                            transKind: picked.transKind || '',
                             timed: picked.timed !== false
                         });
                         if (lyricsId !== id) return;
@@ -14341,14 +14367,20 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
             }
             function syncTransButtons() {
                 const has = lyricsTrans.some(t => !!t);
-                if (lyricsTransBtn) {
-                    lyricsTransBtn.hidden = !has;
-                    lyricsTransBtn.classList.toggle('active', has && showTranslation);
-                }
-                if (transBtnDesk) {
-                    transBtnDesk.hidden = !has;
-                    transBtnDesk.classList.toggle('active', has && showTranslation);
-                }
+                const isRoma = lyricsTransKind === 'roma';
+                const label = isRoma ? '音' : '译';
+                const title = isRoma ? '歌词音标' : '歌词翻译';
+                [lyricsTransBtn, transBtnDesk].forEach((btn) => {
+                    if (!btn) return;
+                    btn.hidden = !has;
+                    btn.classList.toggle('active', has && showTranslation);
+                    const txt = btn.querySelector('.lc-trans-label');
+                    if (txt && txt.textContent !== label) txt.textContent = label;
+                    if (btn.title !== title) {
+                        btn.title = title;
+                        btn.setAttribute('aria-label', title);
+                    }
+                });
             }
             function applyTranslationVisibility() {
                 const lists = [lyricsContainer, playerLyricsInner];
@@ -17580,6 +17612,7 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                 lyricsData = [];
                 lyricsLines = [];
                 lyricsTrans = [];
+                lyricsTransKind = '';
                 lyricsId = null;
                 setLyricsPlaceholder('暂无歌词', true);
                 syncFavUI();
