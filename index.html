@@ -4901,17 +4901,83 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                 });
             }
             let chartLoading = false;
+            const CHART_PLAYLIST_IDS = {
+                '热歌榜': '3778678',
+                '新歌榜': '3779629',
+                '飙升榜': '19723756',
+                '原创榜': '2884035'
+            };
+            const CHART_LIMITS = {
+                '热歌榜': 200,
+                '新歌榜': 100,
+                '飙升榜': 100,
+                '原创榜': 100
+            };
+            const chartCache = {};
+            function chartPlaylistUrl(name) {
+                const id = CHART_PLAYLIST_IDS[name] || CHART_PLAYLIST_IDS['热歌榜'];
+                return 'https://music.163.com/api/v6/playlist/detail?id=' + id +
+                    '&n=' + (CHART_LIMITS[name] || 100) + '&s=0';
+            }
+            function mapChartSong(t) {
+                const arts = (t && (t.ar || t.artists)) || [];
+                const al = (t && (t.al || t.album)) || {};
+                return {
+                    id: t.id,
+                    name: String(t.name || '').trim(),
+                    artistsname: arts.map(a => String((a && a.name) || '').trim())
+                        .filter(Boolean).join('/') || '未知歌手',
+                    artists: arts.map(a => ({ name: String((a && a.name) || '').trim() }))
+                        .filter(a => a.name),
+                    album: String(al.name || ''),
+                    albumId: al.id != null ? String(al.id) : '',
+                    duration: Number(t.dt || t.duration) || 0,
+                    picurl: String(al.picUrl || ''),
+                    picId: '',
+                    picIdExact: !!al.picUrl,
+                    url: '',
+                    pay: '免费音乐'
+                };
+            }
+            async function fetchChartPlaylist(name) {
+                const key = CHART_PLAYLIST_IDS[name] ? name : '热歌榜';
+                if (chartCache[key]) return chartCache[key];
+                const url = chartPlaylistUrl(key);
+                let data = null;
+                let lastErr = null;
+                for (let i = 0; i < 2; i++) {
+                    try {
+                        const d = await importProxyJson(url, 16000);
+                        if (d && d.playlist) {
+                            data = d;
+                            break;
+                        }
+                        lastErr = new Error((d && d.msg) || '网易榜单返回异常');
+                    } catch (e) {
+                        lastErr = e;
+                    }
+                }
+                if (!data) throw lastErr || new Error('网易榜单读取失败');
+                const pl = data.playlist;
+                const songs = (pl.tracks || [])
+                    .map(mapChartSong)
+                    .filter(s => s.id && s.name);
+                const info = {
+                    listName: String(pl.name || key),
+                    listImg: String(pl.coverImgUrl || ''),
+                    listDesc: String(pl.description || ''),
+                    songs: songs
+                };
+                chartCache[key] = info;
+                return info;
+            }
             async function fetchChartSongs(name) {
                 try {
-                    const data = await fetchDirectOrProxy(
-                        'https://node.api.xfabe.com/api/wangyi/musicChart?list=' +
-                        encodeURIComponent(name || '热歌榜'));
-                    if (data && data.code === 200 && data.data) {
-                        return data.data.songs || [];
-                    }
+                    const d = await fetchChartPlaylist(name);
+                    return d.songs || [];
                 } catch (_) {
+                    return [];
                 }
-                return [];
             }
             async function loadChart(name) {
                 activeChart = name;
@@ -4919,34 +4985,28 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
                 chartLoading = true;
                 songList.innerHTML = loadingHtml('加载中...', 'li');
                 try {
-                    const data = await fetchDirectOrProxy(
-                        'https://node.api.xfabe.com/api/wangyi/musicChart?list=' +
-                        encodeURIComponent(name));
-                    if (data.code === 200 && data.data) {
-                        chartCover.src = data.data.listImg || '';
-                        chartInfo.innerHTML = `
-                            <h2>${esc(data.data.listName || name)}</h2>
-                            <p>${esc(data.data.listDesc || '网易' + name + ' · 每日更新')}</p>
-                        `;
-                        const songs = (data.data.songs || []).map((song) => {
-                            if (song && song.url && !isUsableAudioUrl(song.url)) {
-                                song.url = '';
-                            }
-                            return song;
-                        });
-                        hotSongs = songs;
-                        renderSongList(songs, songList, { from: 'chart', showMore: true });
-                        if (pendingQueueRestore) {
-                            pendingQueueRestore = false;
-                            adoptRestoredIntoQueue();
+                    const data = await fetchChartPlaylist(name);
+                    chartCover.src = data.listImg || '';
+                    chartInfo.innerHTML = `
+                        <h2>${esc(data.listName || name)}</h2>
+                        <p>${esc(data.listDesc || '网易' + name + ' · 每日更新')}</p>
+                    `;
+                    const songs = (data.songs || []).map((song) => {
+                        if (song && song.url && !isUsableAudioUrl(song.url)) {
+                            song.url = '';
                         }
-                        if (currentSong) markPlayingRow(currentSong.id);
-                    } else {
-                        songList.innerHTML = '<li>' + errorStateHtml('fas fa-chart-bar', '加载失败，点击重试', 'chart') + '</li>';
+                        return song;
+                    });
+                    hotSongs = songs;
+                    renderSongList(songs, songList, { from: 'chart', showMore: true });
+                    if (pendingQueueRestore) {
+                        pendingQueueRestore = false;
+                        adoptRestoredIntoQueue();
                     }
+                    if (currentSong) markPlayingRow(currentSong.id);
                 } catch (e) {
                     console.error('加载榜单失败:', e);
-                    songList.innerHTML = '<li>' + errorStateHtml('fas fa-chart-bar', '网络错误，点击重试', 'chart') + '</li>';
+                    songList.innerHTML = '<li>' + errorStateHtml('fas fa-chart-bar', '加载失败，点击重试', 'chart') + '</li>';
                 } finally {
                     chartLoading = false;
                 }
