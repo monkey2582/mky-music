@@ -1245,7 +1245,7 @@ body.select-from-chart.has-mini-player #select-more-menu { bottom:calc(var(--tab
   --lyric-bright: #1c1c1e;
   --lyric-active: #1c1c1e;
 }
-/* 仅支持 color-mix 的浏览器启用主题混色；不支持的 Chrome 保留上面的白色（浅色为深色）降级 */
+/* 不支持 color-mix 时降级：深色纯白、浅色近黑；支持的浏览器启用主题混色 */
 @supports (color: color-mix(in srgb, red 50%, blue)) {
   :root, :root[data-theme=dark], :root[data-theme=light] {
     --lyric-bright: color-mix(in srgb, rgb(var(--mdui-color-primary, 233, 30, 99)) 25%, #fff 75%);
@@ -15738,7 +15738,7 @@ html.glass body::before {
                 let p = 0;
                 if (line) {
                     p = coverLineProgress(line, idx, currentTime);
-                    const scanP = (!uniformFallback && !hasCharTiming(line)) ? 1 : p;
+                    const scanP = (!uniformFallback && !lyricsHasTiming) ? 1 : p;
                     setScan(coverLyricText.firstElementChild || coverLyricText, scanP);
                 } else if (!coverLyricScroll) {
                     return;
@@ -15853,7 +15853,7 @@ html.glass body::before {
                 let progress;
                 if (hasCharTiming(line)) {
                     progress = charProgressOf(line, currentTime);
-                } else if (!uniformFallback) {
+                } else if (!uniformFallback && !lyricsHasTiming) {
                     progress = 1;
                 } else {
                     const next = lyricsData[idx + 1];
