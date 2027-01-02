@@ -2744,7 +2744,7 @@ html.glass body::before {
         <div class="about-body">
             <div class="about-logo" id="about-logo" role="button" tabindex="0" aria-label="MKY音乐"><svg class="brand-disc" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="bdisc-sheen" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity="0"/><stop offset="0.34" stop-color="#ffffff" stop-opacity="0"/><stop offset="0.46" stop-color="#ffffff" stop-opacity="0.09"/><stop offset="0.54" stop-color="#ffffff" stop-opacity="0.09"/><stop offset="0.66" stop-color="#ffffff" stop-opacity="0"/><stop offset="1" stop-color="#ffffff" stop-opacity="0"/></linearGradient><clipPath id="bdisc-clip"><circle cx="32" cy="32" r="30"/></clipPath></defs><g class="disc-spin"><circle cx="32" cy="32" r="30" fill="#141418"/><circle cx="32" cy="32" r="30" fill="none" stroke="#ffffff" stroke-opacity=".14" stroke-width="2.6"/><circle cx="32" cy="32" r="21" fill="none" stroke="#ffffff" stroke-opacity=".10" stroke-width="1.5"/><circle cx="32" cy="32" r="14" fill="none" stroke="#ffffff" stroke-opacity=".08" stroke-width="1.5"/><circle cx="32" cy="32" r="12" fill="#e91e63"/><circle cx="32" cy="32" r="3.4" fill="#141418"/><g clip-path="url(#bdisc-clip)"><rect x="-16" y="-16" width="96" height="96" fill="url(#bdisc-sheen)"/></g></g></svg></div>
             <div class="about-name">MKY音乐</div>
-            <div class="about-version">版本 3.2</div>
+            <div class="about-version">版本 3.3</div>
             <div class="about-slogan">把每一处细节听懂<br>把听歌这件事做好</div>
             <div class="about-links">
                 <div class="about-legal">
@@ -2795,14 +2795,6 @@ html.glass body::before {
                 <span class="cache-item-info">
                     <span class="cache-item-title">歌词</span>
                     <span class="cache-item-sub" id="cache-sub-lyrics">已缓存的歌曲歌词</span>
-                </span>
-            </label>
-            <label class="cache-item">
-                <input type="checkbox" class="cache-check" data-cache="fails" />
-                <span class="cache-check-box"><i class="fas fa-check"></i></span>
-                <span class="cache-item-info">
-                    <span class="cache-item-title">播放失败记录</span>
-                    <span class="cache-item-sub" id="cache-sub-fails">被跳过的失效歌曲记录</span>
                 </span>
             </label>
             <label class="cache-item">
@@ -5849,37 +5841,81 @@ html.glass body::before {
                     pay: '免费音乐'
                 };
             }
+            const XFABE_CHART_API = 'https://node.api.xfabe.com/api/wangyi/musicChart?list=';
+            function mapXfabeChartSong(t) {
+                const arts = normalizeArtistList(t && (t.artists || t.artistsname), '');
+                return {
+                    id: String(t.id || ''),
+                    name: String(t.name || '').trim(),
+                    artistsname: arts.map(a => a.name).filter(Boolean).join('/') || '未知歌手',
+                    artists: arts,
+                    album: String(t.album || ''),
+                    albumId: '',
+                    duration: Number(t.duration) || 0,
+                    picurl: t.picurl ? normalizeCoverUrl(t.picurl) : '',
+                    picId: '',
+                    picIdExact: !!t.picurl,
+                    url: '',
+                    pay: String(t.pay || '免费音乐')
+                };
+            }
+            async function fetchXfabeChart(key) {
+                const d = await fetchOne(u => u,
+                    XFABE_CHART_API + encodeURIComponent(key), 12000);
+                const data = d && d.data;
+                if (!data || !Array.isArray(data.songs)) {
+                    throw new Error((d && d.msg) || 'xfabe 榜单返回异常');
+                }
+                const songs = data.songs
+                    .map(mapXfabeChartSong)
+                    .filter(s => s.id && s.name);
+                if (!songs.length) throw new Error('xfabe 榜单为空');
+                return {
+                    listName: String(data.listName || key),
+                    listImg: String(data.listImg || ''),
+                    listDesc: String(data.listDesc || ''),
+                    songs: songs
+                };
+            }
             async function fetchChartPlaylist(name) {
                 const key = CHART_PLAYLIST_IDS[name] ? name : '热歌榜';
                 if (chartCache[key]) return chartCache[key];
-                const url = 'https://music.163.com/api/v6/playlist/detail?id=' +
-                    CHART_PLAYLIST_IDS[key] +
-                    '&n=' + (CHART_LIMITS[key] || 100) + '&s=0';
-                let data = null;
-                let lastErr = null;
-                for (let i = 0; i < 2; i++) {
-                    try {
-                        const d = await importProxyJson(url, 16000);
-                        if (d && d.playlist) {
-                            data = d;
-                            break;
-                        }
-                        lastErr = new Error((d && d.msg) || '网易榜单返回异常');
-                    } catch (e) {
-                        lastErr = e;
-                    }
+                let info = null;
+                try {
+                    info = await fetchXfabeChart(key);
+                } catch (e) {
+                    info = null;
                 }
-                if (!data) throw lastErr || new Error('网易榜单读取失败');
-                const pl = data.playlist;
-                const songs = (pl.tracks || [])
-                    .map(mapChartSong)
-                    .filter(s => s.id && s.name);
-                const info = {
-                    listName: String(pl.name || key),
-                    listImg: String(pl.coverImgUrl || ''),
-                    listDesc: String(pl.description || ''),
-                    songs: songs
-                };
+                if (!info) {
+                    const url = 'https://music.163.com/api/v6/playlist/detail?id=' +
+                        CHART_PLAYLIST_IDS[key] +
+                        '&n=' + (CHART_LIMITS[key] || 100) + '&s=0';
+                    let data = null;
+                    let lastErr = null;
+                    for (let i = 0; i < 2; i++) {
+                        try {
+                            const d = await importProxyJson(url, 16000);
+                            if (d && d.playlist) {
+                                data = d;
+                                break;
+                            }
+                            lastErr = new Error((d && d.msg) || '网易榜单返回异常');
+                        } catch (e) {
+                            lastErr = e;
+                        }
+                    }
+                    if (!data) throw lastErr || new Error('网易榜单读取失败');
+                    const pl = data.playlist;
+                    const songs = (pl.tracks || [])
+                        .map(mapChartSong)
+                        .filter(s => s.id && s.name);
+                    info = {
+                        listName: String(pl.name || key),
+                        listImg: String(pl.coverImgUrl || ''),
+                        listDesc: String(pl.description || ''),
+                        songs: songs
+                    };
+                }
                 chartCache[key] = info;
                 return info;
             }
@@ -6285,8 +6321,6 @@ html.glass body::before {
                         encodeURIComponent(u),
                     url, timeout || 15000);
             }
-            const IMPORT_KW_REF = 'https://h5app.kuwo.cn/';
-            const IMPORT_KW_ORG = 'https://h5app.kuwo.cn';
             async function importProxyFinalUrl(url, timeout) {
                 const ctrl = new AbortController();
                 const timer = setTimeout(() => ctrl.abort(), timeout || 12000);
@@ -6395,27 +6429,26 @@ html.glass body::before {
                 } else if (direct.platform === 'kuwo') {
                     const m = /playlistId=(\d{3,})/i.exec(html)
                         || /playlist_detail\/(\d{3,})/.exec(html);
-                    if (m) return { platform: 'kuwo', id: m[1], bodian: true };
+                    if (m) return {
+                        platform: 'kuwo',
+                        id: m[1],
+                        bodian: /h5app\.kuwo\.cn|bodian/i.test(direct.short)
+                            || /bodian/i.test(html)
+                    };
                 }
                 return null;
             }
-            function fetchQQPlaylistViaMeting(disstid) {
-                const url = METING_BASE + '?type=playlist&server=tencent&id=' +
-                    encodeURIComponent(disstid);
-                return withTimeout(fetch(url, { cache: 'no-store' }), 15000, '歌单读取超时')
-                    .then(res => {
-                        if (!res.ok) throw new Error('歌单读取失败');
-                        return res.json();
-                    })
-                    .then(arr => {
-                        const songs = (Array.isArray(arr) ? arr : []).map(x => ({
-                            name: String((x && x.name) || '').trim(),
-                            artist: String((x && x.artist) || '').trim(),
-                            sec: 0
-                        })).filter(x => x.name);
-                        if (!songs.length) throw new Error('歌单为空');
-                        return { title: '', cover: '', songs: songs };
-                    });
+            async function fetchQQPlaylistViaMeting(disstid) {
+                const arr = await metingJsonFirst(
+                    '?type=playlist&server=tencent&id=' + encodeURIComponent(disstid),
+                    15000);
+                const songs = (Array.isArray(arr) ? arr : []).map(x => ({
+                    name: String((x && x.name) || '').trim(),
+                    artist: String((x && x.artist) || '').trim(),
+                    sec: 0
+                })).filter(x => x.name);
+                if (!songs.length) throw new Error('歌单为空');
+                return { title: '', cover: '', songs: songs };
             }
             async function fetchQQPlaylist(disstid) {
                 const info = { title: '', cover: '', songs: [] };
@@ -6661,55 +6694,6 @@ html.glass body::before {
                     picIdExact: !!pic
                 };
             }
-            async function kuwoMusicList(target) {
-                try {
-                    const d = await fetchOne(u => u, target, 9000);
-                    if (d && (d.code === 200 || d.code === undefined)) return d;
-                } catch (_) {}
-                return await importProxyJson(target, 16000, IMPORT_KW_REF, IMPORT_KW_ORG);
-            }
-            async function fetchKuwoBodian(id, opts) {
-                const src = String((opts && opts.source) || '5');
-                const info = { title: '', cover: '', songs: [] };
-                const loadInfo = source => importProxyJson(
-                    'https://bd-api.kuwo.cn/api/service/playlist/info/' +
-                    encodeURIComponent(id) + '?source=' + encodeURIComponent(source),
-                    16000, IMPORT_KW_REF, IMPORT_KW_ORG);
-                let useSrc = src;
-                let head = await loadInfo(src);
-                let d = head && head.data;
-                if ((!d || !d.name || Number(d.musicCount) <= 1) && src !== '5') {
-                    useSrc = '5';
-                    head = await loadInfo('5');
-                    d = head && head.data;
-                }
-                if (!d || !d.name) throw new Error('歌单不存在或未公开');
-                info.title = String(d.name || '').trim();
-                info.cover = String(d.pic || '');
-                const total = Number(d.musicCount) || 0;
-                info.expected = total;
-                const seen = new Set();
-                let fetched = 0;
-                for (let pn = 1; pn <= 10; pn++) {
-                    const url = 'https://bd-api.kuwo.cn/api/service/playlist/' +
-                        encodeURIComponent(id) + '/musicList?source=' +
-                        encodeURIComponent(useSrc) + '&pn=' + pn + '&rn=200';
-                    const page = await kuwoMusicList(url);
-                    const list = (page && page.data && page.data.list) || [];
-                    if (!list.length) break;
-                    fetched += list.length;
-                    list.forEach(row => {
-                        const song = kuwoSongFromRow(row);
-                        if (!song || seen.has(song.kwid)) return;
-                        seen.add(song.kwid);
-                        info.songs.push(song);
-                    });
-                    if (total > 0 && fetched >= total) break;
-                    if (info.songs.length >= IMPORT_MAX_SONGS) break;
-                }
-                if (!info.songs.length) throw new Error('歌单为空或不可见');
-                return info;
-            }
             async function fetchKuwoNpl(id) {
                 const info = { title: '', cover: '', songs: [] };
                 const base = 'https://nplserver.kuwo.cn/pl.svc?op=getlistinfo&pid=' +
@@ -6741,8 +6725,69 @@ html.glass body::before {
                 if (!info.songs.length) throw new Error('歌单为空或不可见');
                 return info;
             }
+            async function kuwoBodianJson(url, timeoutMs) {
+                const ctrl = new AbortController();
+                const timer = setTimeout(() => ctrl.abort(), timeoutMs || 15000);
+                try {
+                    const res = await fetch(url, {
+                        signal: ctrl.signal,
+                        headers: { plat: 'h5' }
+                    });
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    return await res.json();
+                } finally {
+                    clearTimeout(timer);
+                }
+            }
+            async function fetchKuwoBodian(id, opts) {
+                const src = String((opts && opts.source) || '').trim() || '5';
+                const base = 'https://bd-api.kuwo.cn/api/service/playlist/';
+                const loadInfo = source => kuwoBodianJson(base + 'info/' +
+                    encodeURIComponent(id) + '?source=' +
+                    encodeURIComponent(source), 15000);
+                let useSrc = src;
+                let d = null;
+                try {
+                    const head = await loadInfo(useSrc);
+                    d = head && head.data;
+                } catch (_) {}
+                if ((!d || !d.name) && useSrc !== '5') {
+                    useSrc = '5';
+                    const head = await loadInfo(useSrc);
+                    d = head && head.data;
+                }
+                if (!d || !d.name) throw new Error('歌单不存在或未公开');
+                const info = {
+                    title: String(d.name || '').trim(),
+                    cover: String(d.pic || ''),
+                    songs: []
+                };
+                const total = Number(d.musicCount) || 0;
+                info.expected = total;
+                const seen = new Set();
+                let fetched = 0;
+                for (let pn = 1; pn <= 10; pn++) {
+                    const page = await kuwoBodianJson(base +
+                        encodeURIComponent(id) + '/musicList?source=' +
+                        encodeURIComponent(useSrc) + '&pn=' + pn +
+                        '&rn=200', 15000);
+                    const list = (page && page.data && page.data.list) || [];
+                    if (!list.length) break;
+                    fetched += list.length;
+                    list.forEach(row => {
+                        const song = kuwoSongFromRow(row);
+                        if (!song || seen.has(song.kwid)) return;
+                        seen.add(song.kwid);
+                        info.songs.push(song);
+                    });
+                    if (total > 0 && fetched >= total) break;
+                    if (info.songs.length >= IMPORT_MAX_SONGS) break;
+                }
+                if (!info.songs.length) throw new Error('歌单为空或不可见');
+                return info;
+            }
             async function fetchKuwoPlaylist(id, opts) {
-                const order = (opts && opts.bodian) ? ['bd'] : ['npl', 'bd'];
+                const order = (opts && opts.bodian) ? ['bd', 'npl'] : ['npl', 'bd'];
                 let lastErr = null;
                 for (const mode of order) {
                     try {
@@ -6755,7 +6800,7 @@ html.glass body::before {
                     }
                 }
                 if (opts && opts.bodian) {
-                    throw new Error('酷我歌单读取失败，可能未公开或仅限 App 内查看');
+                    throw new Error('波点歌单读取失败，可能未公开或仅限 App 内查看');
                 }
                 throw lastErr || new Error('歌单为空或不可见');
             }
@@ -6765,8 +6810,7 @@ html.glass body::before {
             ];
             async function fetchNeteasePlaylistViaMeting(id, cause) {
                 const pair = await Promise.all([
-                    fetchOne(u => u,
-                        METING_BASE + '?type=playlist&server=netease&id=' +
+                    metingJsonFirst('?type=playlist&server=netease&id=' +
                         encodeURIComponent(id), 16000).catch(() => null),
                     importProxyGet('https://music.163.com/m/playlist?id=' +
                         encodeURIComponent(id), 12000).catch(() => '')
@@ -6999,7 +7043,9 @@ html.glass body::before {
                 try {
                     const link = await resolveImportLink(raw);
                     if (!link) throw new Error('没认出歌单链接');
-                    const platformName = IMPORT_PLATFORM_NAMES[link.platform] || '歌单';
+                    const platformName = (link.platform === 'kuwo' && link.bodian)
+                        ? '波点音乐'
+                        : (IMPORT_PLATFORM_NAMES[link.platform] || '歌单');
                     let info;
                     if (link.platform === 'qq') {
                         info = await fetchQQPlaylist(link.id);
@@ -9374,7 +9420,8 @@ html.glass body::before {
             }
             function renderArtistSongs() {
                 if (!artistList || !artistCtx) return;
-                const kw = (artistKeyword || '').trim().toLowerCase();
+                const kwRaw = (artistKeyword || '').trim();
+                const kw = kwRaw.toLowerCase();
                 let all = artistCtx.songs;
                 if (kw && artistExtraSongs.length) {
                     const seen = new Set(all.map(s => String(s.id)));
@@ -9387,7 +9434,8 @@ html.glass body::before {
                 const shown = (!kw || selfSearch)
                     ? all
                     : all.filter(s => (s.name || '').toLowerCase().includes(kw)
-                        || (s.artistsname || '').toLowerCase().includes(kw));
+                        || (s.artistsname || '').toLowerCase().includes(kw)
+                        || (s.__artistKw && s.__artistKw === kwRaw));
                 renderArtistSub(shown.length);
                 if (!shown.length) {
                     artistList.innerHTML = kw
@@ -9484,24 +9532,66 @@ html.glass body::before {
                 if (!artistCtx || !artistCtx.id || !artistCtx.name) return;
                 const kw = (artistKeyword || '').trim();
                 if (!kw) return;
-                const name = String(artistCtx.name).toLowerCase();
+                const kwLow = kw.toLowerCase();
+                const kwNorm = normName(kw);
+                const artistName = artistCtx.name;
+                const name = String(artistName).toLowerCase();
+                const nameNorm = normName(artistName);
                 const seq = artistReqSeq;
-                try {
-                    const list = await searchSongs(kw + ' ' + artistCtx.name);
-                    if (seq !== artistReqSeq || !artistCtx) return;
+                const acceptArtist = (song) => {
+                    if (String(song.artistsname || '').toLowerCase()
+                        .includes(name)) return true;
+                    if (!nameNorm) return false;
+                    return artistTokensOf(song.artistsname || '')
+                        .some(t => t && (t.includes(nameNorm) || nameNorm.includes(t)));
+                };
+                const collect = (list, mark) => {
                     const seen = new Set(artistCtx.songs.concat(artistExtraSongs)
                         .map(s => String(s.id)));
                     let added = 0;
                     (list || []).forEach(song => {
-                        if (!String(song.artistsname || '').toLowerCase()
-                            .includes(name)) return;
+                        if (!acceptArtist(song)) return;
                         const key = String(song.id);
                         if (seen.has(key)) return;
                         seen.add(key);
+                        if (mark) song.__artistKw = kw;
                         artistExtraSongs.push(song);
                         added++;
                     });
+                    return added;
+                };
+                let added = 0;
+                try {
+                    const list = await searchSongs(kw + ' ' + artistName);
+                    if (seq !== artistReqSeq || !artistCtx) return;
+                    added = collect(list, false);
                     if (added) renderArtistSongs();
+                } catch (_) {}
+                if (seq !== artistReqSeq || !artistCtx) return;
+                const localHit = artistCtx.songs.concat(artistExtraSongs).some(s =>
+                    String(s.name || '').toLowerCase().includes(kwLow)
+                    || String(s.artistsname || '').toLowerCase().includes(kwLow)
+                    || (s.__artistKw && s.__artistKw === kw));
+                if (localHit || added) return;
+                try {
+                    const q = kw + ' ' + artistName;
+                    let rows = [];
+                    try {
+                        rows = (await kuwoSearchMore(q)) || [];
+                    } catch (_) {}
+                    if (!rows.length) {
+                        try {
+                            rows = (await kuwoSearchTask(q)) || [];
+                        } catch (_) {}
+                    }
+                    if (seq !== artistReqSeq || !artistCtx) return;
+                    const picked = rows.filter(song => {
+                        if (!acceptArtist(song)) return false;
+                        const sn = normName(song.name);
+                        return !kwNorm || !sn
+                            || sn.indexOf(kwNorm) >= 0 || kwNorm.indexOf(sn) >= 0;
+                    });
+                    if (picked.length && collect(picked, true)) renderArtistSongs();
                 } catch (_) {}
             }
             async function loadMoreArtistSongs() {
@@ -9958,7 +10048,6 @@ html.glass body::before {
                 syncFavPageOffset();
             }
             function closeCachePage() { closeAuxPage(cachePage); }
-            let failedIdsSet = null;
             function cacheChecks() {
                 if (!cacheBody) return [];
                 return Array.from(cacheBody.querySelectorAll('.cache-check'));
@@ -10010,10 +10099,6 @@ html.glass body::before {
                 setCacheSub('lyrics', lyricN > 0
                     ? lyricN + ' 首歌词（本次会话）'
                     : '已缓存的歌曲歌词');
-                const failN = lsCount(FAIL_KEY);
-                setCacheSub('fails', failN > 0
-                    ? failN + ' 条记录 · ' + (formatBytes(lsBytes([FAIL_KEY])) || '0 B')
-                    : '被跳过的失效歌曲记录');
                 const searchN = lsCount('searchHistory');
                 setCacheSub('search', searchN > 0
                     ? searchN + ' 条词条 · ' + (formatBytes(lsBytes(['searchHistory'])) || '0 B')
@@ -10043,7 +10128,7 @@ html.glass body::before {
                     ? '已保存 · ' + (formatBytes(lsBytes(['mky_settings'])) || '0 B')
                     : '保存过的设置项');
                 const total = lsBytes([
-                    FAIL_KEY, 'searchHistory', LAST_KEY,
+                    'searchHistory', LAST_KEY,
                     HISTORY_KEY, FAV_KEY, PL_KEY, 'mky_settings'
                 ]);
                 const t = total >= 1024 ? formatBytes(total) : '';
@@ -10126,18 +10211,6 @@ html.glass body::before {
                 try { renderPlayHistoryPage(); } catch (_) {}
                 try { renderMinePage(); } catch (_) {}
             }
-            function clearPlayFails() {
-                try { MKYStore.remove(FAIL_KEY); } catch (_) {}
-                try {
-                    if (typeof failedIds !== 'undefined' && failedIds) failedIds.clear();
-                } catch (_) {}
-                try {
-                    if (typeof staleRetryCount !== 'undefined' && staleRetryCount) {
-                        staleRetryCount.clear();
-                    }
-                } catch (_) {}
-                try { if (failedIdsSet) failedIdsSet.clear(); } catch (_) {}
-            }
             function clearSearchHistory() {
                 try { MKYStore.remove('searchHistory'); } catch (_) {}
                 try { refreshHistoryDropdowns('searchHistory'); } catch (_) {}
@@ -10182,7 +10255,6 @@ html.glass body::before {
                     const k = c.dataset.cache;
                     if (k === 'covers') clearCovers();
                     else if (k === 'lyrics') clearLyrics();
-                    else if (k === 'fails') clearPlayFails();
                     else if (k === 'search') clearSearchHistory();
                     else if (k === 'resume') clearResumeRecord();
                     else if (k === 'history') clearHistoryRecords();
@@ -11873,7 +11945,6 @@ html.glass body::before {
                         '&url=' + encodeURIComponent(src), () => done(null));
                 });
             }
-            const DEFAULT_COLOR_SEED = '#e91e63';
             let activeColorSeed = '';
             function applyCoverColorScheme(tint) {
                 const targets = [
@@ -11982,16 +12053,6 @@ html.glass body::before {
                             return r.url;
                         }).then(u => loadIntoEl(u, next), () => next());
                     });
-                }
-                if (song.picId) {
-                    const gd = GD_BASE + '?types=pic&source=netease&id=' +
-                        encodeURIComponent(song.picId) + '&size=300';
-                    if (!tried.has(gd)) {
-                        tasks.push(() => {
-                            markCoverTried(key, gd);
-                            loadIntoEl(normalizeCoverUrl(gd), next);
-                        });
-                    }
                 }
                 let idx = 0;
                 function next() {
@@ -12754,22 +12815,24 @@ html.glass body::before {
                     clearTimeout(timer);
                 }
             }
-            const GD_BASE = 'https://music-api.gdstudio.xyz/api.php';
-            const METING_BASE = 'https://api.qijieya.cn/meting/';
-            const KUWO_API = 'https://oiapi.net/api/Kuwo';
-            const MIGU_API = 'https://oiapi.net/api/MiGu_Music';
-            async function oiapiKuwo(params, timeoutMs) {
-                const qs = Object.keys(params || {}).map(k =>
-                    encodeURIComponent(k) + '=' + encodeURIComponent(params[k])).join('&');
-                const d = await fetchOne(u => u, KUWO_API + '?' + qs, timeoutMs || 4500);
-                if (!d || typeof d !== 'object' || (!d.data && !Array.isArray(d.data))) {
-                    throw new Error((d && d.message) || 'oiapi 酷我返回异常');
+            const METING_BASES = [
+                'https://api.injahow.cn/meting/',
+                'https://api.qijieya.cn/meting/'
+            ];
+            const METING_BASE = METING_BASES[0];
+            async function metingJsonFirst(suffix, timeoutMs) {
+                let lastErr = null;
+                for (const base of METING_BASES) {
+                    try {
+                        const data = await fetchOne(u => u, base + suffix,
+                            timeoutMs || 12000);
+                        if (Array.isArray(data) && data.length) return data;
+                        lastErr = new Error('meting 数据为空');
+                    } catch (e) {
+                        lastErr = e;
+                    }
                 }
-                return d;
-            }
-            function asKuwoArray(data) {
-                if (Array.isArray(data)) return data;
-                return data && typeof data === 'object' ? [data] : [];
+                throw lastErr || new Error('meting 读取失败');
             }
             const KUWO_LRC_API = 'https://m.kuwo.cn/newh5/singles/songinfoandlrc?musicId=';
             const kuwoIdMap = new Map();
@@ -13051,17 +13114,7 @@ html.glass body::before {
                     const nid = await resolveAlbumIdForSong(song);
                     if (nid) return { src: 'netease', id: nid };
                 } catch (_) {}
-                let albumName = String(song.album || '').trim();
-                if (!albumName) {
-                    const q = (String(song.name || '') + ' ' + artist).trim();
-                    if (q) {
-                        try {
-                            const d = await oiapiKuwo({ msg: q, n: 1, br: 3 }, 4500);
-                            const x = asKuwoArray(d && d.data)[0];
-                            albumName = kuwoText(x && x.album);
-                        } catch (_) {}
-                    }
-                }
+                const albumName = String(song.album || '').trim();
                 if (albumName) {
                     try {
                         const kid = await kuwoAlbumSearch(albumName, artist);
@@ -13187,31 +13240,6 @@ html.glass body::before {
                     if (score > bestScore) { bestScore = score; best = item; }
                 }
                 return bestScore > 0 ? best : (list.find(x => x.picId) || null);
-            }
-            function gdSearchTask(q) {
-                return async () => {
-                    const d = await fetchDirectOrProxy(
-                        GD_BASE + '?types=search&source=netease&name=' +
-                        encodeURIComponent(q) + '&count=50',
-                        { timeout: RACE_TIMEOUT });
-                    if (!Array.isArray(d) || !d.length) throw new Error('gdstudio 搜索无结果');
-                    const songs = d.map(s => {
-                        const arts = normalizeArtistList(s.artist, '');
-                        return {
-                            id: s.id,
-                            name: s.name,
-                            artistsname: arts.map(a => a.name).join('/'),
-                            artists: arts,
-                            album: s.album || '',
-                            duration: Math.round((s.duration || 0) * 1000),
-                            picurl: '',
-                            picId: s.pic_id || '',
-                            picIdExact: !!s.pic_id
-                        };
-                    });
-                    if (!songs.length) throw new Error('gdstudio 搜索无结果');
-                    return songs;
-                };
             }
             async function enrichPicIds(songs) {
                 const targets = songs.filter(s => s && s.name && !s.picIdExact);
@@ -13527,40 +13555,8 @@ html.glass body::before {
                 const cacheKey = String(q || '').trim();
                 const cached = kuwoSearchCache.get(cacheKey);
                 if (cached && Date.now() - cached.at < 180000) return cached.rows;
-                let best = null;
-                try { best = await oiapiKuwo({ msg: q, limit: 4 }, 4000); } catch (_) {}
-                const rows = [];
-                const seen = new Set();
-                const pushRow = (rawName, rawArtist, album, durSec, pic, mid) => {
-                    const name = kuwoText(rawName);
-                    const artist = kuwoText(rawArtist);
-                    if (!name) return;
-                    const k = normName(name) + '|' + normName(artist);
-                    if (seen.has(k)) return;
-                    seen.add(k);
-                    const kwid = String(mid || '').replace(/^MUSIC_/, '');
-                    if (kwid) kuwoIdMap.set(k, kwid);
-                    rows.push({
-                        id: 'kw_' + encodeURIComponent(name + '|' + artist),
-                        kwid: kwid,
-                        name: name,
-                        artistsname: artist,
-                        artists: artist.split(/[\/&,、]/)
-                            .map(n => ({ name: n.trim() })).filter(a => a.name),
-                        album: kuwoText(album),
-                        duration: (Number(durSec) || 0) * 1000,
-                        picurl: pic || '',
-                        picId: '',
-                        picIdExact: !!pic
-                    });
-                };
-                if (best) {
-                    const d = best && best.data;
-                    const x = (d && Array.isArray(d.items) ? d.items : asKuwoArray(d))[0];
-                    if (x && x.song) pushRow(x.song, x.singer, x.album, x.time,
-                        x.picture, x.rid || x.id);
-                }
-                if (!rows.length) return await kuwoSearchLegacy(q);
+                const rows = await kuwoSearchOld(q);
+                if (!rows.length) throw new Error('酷我搜索无结果');
                 if (!VERSION_BAD.test(q)) {
                     rows.sort((a, b) => {
                         const ba = VERSION_BAD.test(a.name) ? 1 : 0;
@@ -13575,38 +13571,47 @@ html.glass body::before {
                 kuwoSearchCache.set(cacheKey, { at: Date.now(), rows: rows });
                 return rows;
             }
-            async function kuwoSearchLegacy(q) {
-                let d = null;
-                try { d = await oiapiKuwo({ msg: q, page: 1, limit: 20 }, 5000); } catch (_) {}
+            async function kuwoSearchOld(q) {
+                const d = parseKuwoList(
+                    await proxiedText(kuwoSearchUrlOld(q), 9000));
+                const list = (d && d.abslist) || [];
                 const rows = [];
                 const seen = new Set();
-                const push = (rawName, rawArtist) => {
-                    const name = String(rawName || '').trim();
+                list.slice(0, 30).forEach(x => {
+                    if (!x) return;
+                    const name = kuwoText(x.NAME || x.SONGNAME);
+                    const artist = kuwoText(x.ARTIST || x.AARTIST);
                     if (!name) return;
-                    const artist = String(rawArtist || '').trim();
                     const k = normName(name) + '|' + normName(artist);
                     if (seen.has(k)) return;
                     seen.add(k);
+                    const kwid = String(x.MUSICRID || x.DC_TARGETID || '')
+                        .replace(/^MUSIC_/, '').replace(/\D/g, '');
+                    if (kwid) kuwoIdMap.set(k, kwid);
+                    const shortPic = String(x.web_albumpic_short || '')
+                        .trim().replace(/^\//, '');
+                    const pic = shortPic
+                        ? normalizeCoverUrl('https://img1.kuwo.cn/star/albumcover/' + shortPic)
+                        : '';
                     rows.push({
                         id: 'kw_' + encodeURIComponent(name + '|' + artist),
+                        kwid: kwid,
                         name: name,
                         artistsname: artist,
                         artists: artist.split(/[\/&,、]/)
                             .map(n => ({ name: n.trim() })).filter(a => a.name),
-                        album: '',
-                        duration: 0,
-                        picurl: '',
+                        album: kuwoText(x.ALBUM),
+                        duration: (Number(x.DURATION) || 0) * 1000,
+                        picurl: /^https?:\/\//i.test(pic) ? pic : '',
                         picId: '',
-                        picIdExact: true
+                        picIdExact: !!pic
                     });
-                };
-                asKuwoArray(d && d.data).forEach(x => push(x.song, x.singer));
-                String((d && d.message) || '').split('\n').forEach(line => {
-                    const m = line.match(/^\s*\d+\.\s*(.+?)\s*——\s*(.+?)\s*$/);
-                    if (m) push(m[1], m[2]);
                 });
-                if (!rows.length) throw new Error('酷我搜索无结果');
+                if (!rows.length) throw new Error('酷我旧搜索无结果');
                 return rows;
+            }
+            async function kuwoSearchMore(q) {
+                return await kuwoSearchOld(q);
             }
             const HEAD_GRACE_MS = 2000;
             const VERSION_BAD = /(live|现场|演唱会|伴奏|纯音乐|钢琴|吉他|翻唱|cover|remix|dj|片段|铃声|试听|女声|童声|karaoke|instrumental)/i;
@@ -13670,16 +13675,7 @@ html.glass body::before {
                 });
             }
             async function searchSongs(q, onLate) {
-                const neteaseTask = async () => {
-                    let rows = [];
-                    try {
-                        rows = await gdSearchTask(q)();
-                    } catch (e) {
-                        console.warn('gdstudio 搜索失败，转网易搜索：', e && e.message);
-                    }
-                    if (rows.some(s => s.picIdExact)) return rows;
-                    return await neteaseSearchSongs(q, 50);
-                };
+                const neteaseTask = () => neteaseSearchSongs(q, 50);
                 const headTask = async () => {
                     try {
                         const rows = await kuwoSearchTask(q);
@@ -13833,36 +13829,6 @@ html.glass body::before {
                     esc(word.slice(i, i + q.length)) + '</em>' +
                     esc(word.slice(i + q.length));
             }
-            let gdTrialCache = null;
-            function gdPlayTask(id, allowTrial) {
-                return async () => {
-                    const key = String(id);
-                    if (allowTrial && gdTrialCache && gdTrialCache.id === key) {
-                        const c = gdTrialCache;
-                        gdTrialCache = null;
-                        return { url: c.url, br: c.br, size: c.size };
-                    }
-                    const d = await fetchDirectOrProxy(
-                        GD_BASE + '?types=url&source=netease&id=' +
-                        encodeURIComponent(id),
-                        { timeout: RACE_TIMEOUT });
-                    if (!d || !d.url) throw new Error('gdstudio 未返回播放地址');
-                    if (!isUsableAudioUrl(d.url)) {
-                        throw new Error('gdstudio 返回的地址不是音频');
-                    }
-                    if (!allowTrial && isTrialClipUrl(d.url)) {
-                        gdTrialCache = {
-                            id: key, url: d.url,
-                            br: d.br || 0, size: d.size || 0
-                        };
-                        throw new Error('gdstudio 只返回试听片段');
-                    }
-                    return { url: d.url, br: d.br || 0, size: d.size || 0 };
-                };
-            }
-            async function previewPlayUrl(id) {
-                return await gdPlayTask(id, true)();
-            }
             function isUsableAudioUrl(u) {
                 if (!u || typeof u !== 'string') return false;
                 if (!/^https?:\/\//i.test(u)) return false;
@@ -13897,10 +13863,6 @@ html.glass body::before {
                 if (!u || typeof u !== 'string') return false;
                 return /jd-musicrep-ts|\/musicrep\/|\/trial\//i.test(u);
             }
-            function isKnownStaleCover(u) {
-                if (!u || typeof u !== 'string') return true;
-                return /\/\d{5,12}\.jpg\?param=/i.test(u);
-            }
             const URL_WAIT_MS = 12000;
             function withTimeout(promise, ms, label) {
                 let timer = null;
@@ -13922,33 +13884,47 @@ html.glass body::before {
                         metingTrialCache = null;
                         return { url: c.url, br: 0, size: 0 };
                     }
-                    const api = METING_BASE + '?type=url&id=' +
-                        encodeURIComponent(id);
-                    const res = await withTimeout(fetch(api, {
-                        cache: 'no-store'
-                    }), 8000, 'meting 超时');
-                    if (!res.ok && res.status !== 206) {
-                        throw new Error('meting 状态 ' + res.status);
-                    }
-                    const ct = (res.headers.get('content-type') || '').toLowerCase();
-                    if (ct && !/(audio|octet-stream|mpegurl)/.test(ct)) {
-                        throw new Error('meting 返回的不是音频');
-                    }
-                    const finalUrl = (res.url || '').replace(/^http:\/\//i, 'https://');
-                    if (!isUsableAudioUrl(finalUrl)) {
-                        throw new Error('meting 地址不可用');
-                    }
-                    if (!allowTrial && isTrialClipUrl(finalUrl)) {
-                        metingTrialCache = { id: key, url: finalUrl };
-                        throw new Error('meting 只返回试听片段');
-                    }
-                    try {
-                        if (res.body && res.body.cancel) {
-                            const cp = res.body.cancel();
-                            if (cp && typeof cp.catch === 'function') cp.catch(() => {});
+                    let lastErr = null;
+                    for (const base of METING_BASES) {
+                        let res = null;
+                        try {
+                            const api = base + '?type=url&id=' +
+                                encodeURIComponent(id);
+                            res = await withTimeout(fetch(api, {
+                                cache: 'no-store'
+                            }), 8000, 'meting 超时');
+                            if (!res.ok && res.status !== 206) {
+                                throw new Error('meting 状态 ' + res.status);
+                            }
+                            const ct = (res.headers.get('content-type') || '').toLowerCase();
+                            if (ct && !/(audio|octet-stream|mpegurl)/.test(ct)) {
+                                throw new Error('meting 返回的不是音频');
+                            }
+                            const finalUrl = (res.url || '').replace(/^http:\/\//i, 'https://');
+                            if (!isUsableAudioUrl(finalUrl)) {
+                                throw new Error('meting 地址不可用');
+                            }
+                            if (!allowTrial && isTrialClipUrl(finalUrl)) {
+                                metingTrialCache = { id: key, url: finalUrl };
+                                throw new Error('meting 只返回试听片段');
+                            }
+                            try {
+                                if (res.body && res.body.cancel) {
+                                    const cp = res.body.cancel();
+                                    if (cp && typeof cp.catch === 'function') cp.catch(() => {});
+                                }
+                            } catch (_) {}
+                            return { url: finalUrl, br: 0, size: 0 };
+                        } catch (e) {
+                            lastErr = e;
+                            try {
+                                if (res && res.body && res.body.cancel) {
+                                    res.body.cancel().catch(() => {});
+                                }
+                            } catch (_) {}
                         }
-                    } catch (_) {}
-                    return { url: finalUrl, br: 0, size: 0 };
+                    }
+                    throw lastErr || new Error('meting 无可用实例');
                 };
             }
             function normName(s) {
@@ -13957,143 +13933,64 @@ html.glass body::before {
                     .replace(/[\s·・\-—_]/g, '')
                     .toLowerCase();
             }
-            function miguTimeToSec(t) {
-                const p = String(t || '').split(':').map(Number);
-                if (p.length === 3 && p.every(n => isFinite(n))) {
-                    return p[0] * 3600 + p[1] * 60 + p[2];
-                }
-                if (p.length === 2 && p.every(n => isFinite(n))) {
-                    return p[0] * 60 + p[1];
-                }
-                return 0;
-            }
-            async function miguPlayTask(name, artist, expectSec) {
-                const want = normName(name);
-                if (!want) throw new Error('咪咕缺少歌名');
-                const bad = /live|现场|演唱会|伴奏|纯音乐|dj|remix|翻唱|cover/i;
-                if (bad.test(String(name))) throw new Error('咪咕跳过非原版');
-                const keys = [];
-                const plain = String(name || '').trim();
-                if (plain) keys.push(plain);
-                const combo = (String(name) + ' ' + String(artist || '')).trim();
-                if (combo && combo !== plain) keys.push(combo);
-                let lastErr = null;
-                for (const key of keys) {
-                    try {
-                        const d = await fetchDirectOrProxy(
-                            MIGU_API + '?msg=' + encodeURIComponent(key) + '&n=1',
-                            { timeout: 7000, directFirst: true });
-                        const x = d && d.data;
-                        if (!x || !x.url) {
-                            lastErr = new Error('咪咕未返回地址');
-                            continue;
-                        }
-                        const got = normName(x.song);
-                        if (got && got !== want && got.indexOf(want) < 0 && want.indexOf(got) < 0) {
-                            lastErr = new Error('咪咕歌名不符：' + x.song);
-                            continue;
-                        }
-                        if (bad.test(String(x.song || ''))) {
-                            lastErr = new Error('咪咕非原版：' + x.song);
-                            continue;
-                        }
-                        const sec = miguTimeToSec(x.time);
-                        if (expectSec > 0 && sec > 0 && Math.abs(sec - expectSec) > 6) {
-                            lastErr = new Error('咪咕时长不符：' + x.time);
-                            continue;
-                        }
-                        let u = String(x.url);
-                        if (/^http:\/\//i.test(u)) u = u.replace(/^http:/i, 'https:');
-                        if (!isUsableAudioUrl(u)) {
-                            lastErr = new Error('咪咕地址不可用');
-                            continue;
-                        }
-                        return { url: u, br: 128000, pay: '免费音乐', from: 'migu' };
-                    } catch (e) {
-                        lastErr = e;
-                    }
-                }
-                throw lastErr || new Error('咪咕无可用结果');
-            }
-            async function kuwoPlayTask(name, artist, expectSec, wantMid) {
-                const raw = String(name || '').trim();
-                const plain = raw.replace(PAREN_STRIP_RE, ' ').replace(/\s+/g, ' ').trim();
-                const keys = [];
-                if (plain) keys.push(plain);
-                const first = (raw + ' ' + String(artist || '')).trim();
-                if (first && first !== plain) keys.push(first);
-                const second = (plain + ' ' + String(artist || '')).trim();
-                if (second && second !== first && second !== plain) keys.push(second);
-                let lastErr = null;
-                for (const key of keys) {
-                    try {
-                        const d = await oiapiKuwo({ msg: key, n: 1, br: 3 }, 4500);
-                        const x = asKuwoArray(d && d.data)[0];
-                        if (!x) throw new Error('酷我未返回结果');
-                        const want = normName(name);
-                        const got = normName(x.song);
-                        if (want && got && want.indexOf(got) < 0 && got.indexOf(want) < 0) {
-                            throw new Error('酷我歌名不符：' + x.song);
-                        }
-                        const sec = Number(x.time) || 0;
-                        if (expectSec > 0 && sec > 0 && Math.abs(sec - expectSec) > 15) {
-                            throw new Error('酷我时长不符：' + x.time);
-                        }
-                        const metaKey = normName(name) + '|' + normName(artist || '');
-                        const rid = String(x.id || '').replace(/^MUSIC_/, '');
-                        if (wantMid && rid && String(wantMid) !== rid) {
-                            throw new Error('酷我版本不符：' + x.song);
-                        }
-                        if (rid) kuwoIdMap.set(metaKey, rid);
-                        let u = String(x.url || '');
-                        if (!u) throw new Error('酷我未返回地址');
-                        if (/^http:\/\//i.test(u)) u = u.replace(/^http:/i, 'https:');
-                        if (!isUsableAudioUrl(u)) throw new Error('酷我地址不可用');
-                        if (KUWO_NOTICE_FILE.test(u)) throw new Error('酷我版权受限');
-                        const uInfo = await probeAudioInfo(u, 2500);
-                        if (!uInfo.ok) throw new Error('酷我地址已失效');
-                        if (uInfo.duration > 0 && uInfo.duration < 35 &&
-                            (!expectSec || expectSec > 60)) {
+            async function kuwoMidPlayTask(mid, expectSec) {
+                const num = String(mid || '').replace(/^MUSIC_/, '');
+                const rid = 'MUSIC_' + num;
+                const want = Number(expectSec) || 0;
+                const verify = async (u) => {
+                    const info = await probeAudioInfo(u, 3000);
+                    if (!info.ok) throw new Error('酷我地址已失效');
+                    if (info.duration > 0) {
+                        if (info.duration < 35 && (!want || want > 60)) {
                             throw new Error('酷我只返回提示音');
                         }
-                        const pic = normalizeCoverUrl(
-                            String(x.picture || x.pic || '')
-                                .trim().split(/\s+/)[0] || '');
-                        const realMs = sec > 0 ? Math.round(sec * 1000)
-                            : (uInfo.duration > 0 ? Math.round(uInfo.duration * 1000) : 0);
-                        return {
-                            url: u,
-                            br: (Number(x.bitrate) || 128) * 1000,
-                            duration: realMs,
-                            pay: '免费音乐',
-                            from: 'kuwo',
-                            pic: /^https?:\/\//i.test(pic) ? pic : ''
-                        };
-                    } catch (e) {
-                        lastErr = e;
+                        if (want > 30 && Math.abs(info.duration - want) > 25) {
+                            throw new Error('酷我返回了其它版本');
+                        }
                     }
+                };
+                let firstErr = null;
+                try {
+                    const ctrl = new AbortController();
+                    const timer = setTimeout(() => ctrl.abort(), 6000);
+                    let raw = '';
+                    try {
+                        const res = await fetch(
+                            'https://mobi.kuwo.cn/mobi.s?f=web' +
+                            '&source=kwplayer_ar_8.5.5.0_apk_keluze.apk' +
+                            '&type=convert_url2&br=128kmp3&format=mp3' +
+                            '&rid=' + encodeURIComponent(num) +
+                            '&priority=bitrate&network=WIFI&mode=audition' +
+                            '&user=0&loginUid=0', { signal: ctrl.signal });
+                        if (!res.ok) throw new Error('酷我取流 HTTP ' + res.status);
+                        raw = await res.text();
+                    } finally {
+                        clearTimeout(timer);
+                    }
+                    let u = '';
+                    let br = 128;
+                    String(raw || '').split(/\r?\n/).forEach(line => {
+                        if (line.indexOf('url=') === 0) u = line.slice(4).trim();
+                        else if (line.indexOf('bitrate=') === 0) {
+                            br = Number(line.slice(8)) || 128;
+                        }
+                    });
+                    if (!u) throw new Error('酷我未返回地址');
+                    u = u.replace(/^http:/i, 'https:');
+                    if (!/^https:\/\//i.test(u)) throw new Error('酷我地址不可用');
+                    if (KUWO_NOTICE_FILE.test(u)) throw new Error('酷我版权受限');
+                    await verify(u);
+                    return { url: u, br: br * 1000, pay: '免费音乐', from: 'kuwo' };
+                } catch (e) {
+                    firstErr = e;
                 }
-                throw lastErr || new Error('酷我无可用结果');
-            }
-            async function kuwoMidPlayTask(mid, expectSec) {
-                const rid = 'MUSIC_' + String(mid || '').replace(/^MUSIC_/, '');
                 const txt = (await proxiedText(
                     'https://antiserver.kuwo.cn/anti.s?type=convert_url&format=mp3' +
                     '&response=url&rid=' + rid, 9000)).trim();
                 const u = txt.replace(/^http:/i, 'https:');
-                if (!/^https?:\/\//i.test(u)) throw new Error('酷我未返回地址');
-                if (KUWO_NOTICE_FILE.test(u)) throw new Error('酷我版权受限');
-                const info = await probeAudioInfo(u, 3000);
-                if (!info.ok) throw new Error('酷我地址已失效');
-                if (info.duration > 0) {
-                    const want = Number(expectSec) || 0;
-                    if (info.duration < 35 && (!want || want > 60)) {
-                        throw new Error('酷我只返回提示音');
-                    }
-                    if (want > 30 && Math.abs(info.duration - want) > 25) {
-                        throw new Error('酷我返回了其它版本');
-                    }
-                }
+                if (!/^https?:\/\//i.test(u)) throw firstErr || new Error('酷我未返回地址');
+                if (KUWO_NOTICE_FILE.test(u)) throw firstErr || new Error('酷我版权受限');
+                await verify(u);
                 return { url: u, br: 128000, pay: '免费音乐', from: 'kuwo' };
             }
             async function neteasePlayByName(name, artist, expectSec) {
@@ -14126,11 +14023,7 @@ html.glass body::before {
                     if (sc > bestSc) { bestSc = sc; best = r; }
                 });
                 if (!best || bestSc < 60) throw new Error('未找到匹配音源');
-                try {
-                    return await gdPlayTask(best.id)();
-                } catch (_) {
-                    return await metingPlayTask(best.id, false)();
-                }
+                return await metingPlayTask(best.id, false)();
             }
             const PLAY_URL_TTL = 8 * 60 * 1000;
             const playUrlTaskCache = new Map();
@@ -14166,23 +14059,6 @@ html.glass body::before {
                 });
                 return rec.p;
             }
-            function firstPlayable(tasks) {
-                return new Promise((resolve, reject) => {
-                    let left = tasks.length;
-                    let lastErr = null;
-                    if (!left) { reject(new Error('无可用音源')); return; }
-                    tasks.forEach((task) => {
-                        Promise.resolve().then(task).then((got) => {
-                            if (!got || !got.url) throw new Error('未返回播放地址');
-                            resolve(got);
-                        }).catch((err) => {
-                            lastErr = err;
-                            left--;
-                            if (left === 0) reject(lastErr || new Error('无可用音源'));
-                        });
-                    });
-                });
-            }
             async function resolvePlayUrl(id, hint) {
                 const sid = String(id);
                 const isByName = sid.indexOf('kw_') === 0;
@@ -14196,22 +14072,11 @@ html.glass body::before {
                 }
                 if (/^kw_\d+$/.test(sid)) {
                     const expectSec = dur > 0 ? dur / 1000 : 0;
-                    if (name) {
-                        try {
-                            return await kuwoPlayTask(name, artist, expectSec,
-                                sid.slice(3));
-                        } catch (e) {
-                            console.warn('酷我oiapi播放失败：', e && e.message);
-                        }
-                    }
                     try {
                         return await kuwoMidPlayTask(sid.slice(3), expectSec);
                     } catch (e) {
                         console.warn('酷我mid播放失败：', e && e.message);
                         if (name) {
-                            try {
-                                return await miguPlayTask(name, artist, expectSec);
-                            } catch (_) {}
                             try {
                                 return await neteasePlayByName(name, artist, expectSec);
                             } catch (_) {}
@@ -14235,53 +14100,46 @@ html.glass body::before {
                     return { name, artist, dur };
                 };
                 if (!isByName) {
-                    let metingDone = false;
                     try {
-                        return await firstPlayable([
-                            () => metingPlayTask(id, false)().then((got) => {
-                                metingDone = true;
-                                return got;
-                            }),
-                            async () => {
-                                await new Promise((r) => setTimeout(r, 1200));
-                                if (metingDone) throw new Error('已有可用音源');
-                                return gdPlayTask(id)();
-                            }
-                        ]);
+                        return await metingPlayTask(id, false)();
                     } catch (e) {
-                        console.warn('在线音源失败，转试听源：', e && e.message);
-                    }
-                    if (metingTrialCache && metingTrialCache.id === String(id)) {
-                        try {
-                            return await metingPlayTask(id, true)();
-                        } catch (e) {
-                            console.warn('meting 试听失败，转酷我：', e && e.message);
-                        }
+                        console.warn('Meting 在线音源失败，转酷我/试听：', e && e.message);
                     }
                 }
                 try {
                     const m = await metaOf();
-                    return await kuwoPlayTask(m.name, m.artist, m.dur > 0 ? m.dur / 1000 : 0);
+                    const sec = m.dur > 0 ? m.dur / 1000 : 0;
+                    let mid = kuwoIdMap.get(
+                        normName(m.name) + '|' + normName(m.artist || '')) || '';
+                    if (!mid && /^kw_(\d+)$/i.test(sid)) mid = sid.slice(3);
+                    if (!mid) {
+                        try {
+                            const hit = await kuwoResolveMid({
+                                name: m.name, artist: m.artist, sec: sec
+                            });
+                            if (hit && hit.mid) mid = String(hit.mid);
+                        } catch (_) {}
+                    }
+                    if (mid) {
+                        try {
+                            return await kuwoMidPlayTask(mid, sec);
+                        } catch (e) {
+                            console.warn('酷我mid播放失败：', e && e.message);
+                        }
+                    }
+                    throw new Error('酷我无可用音源');
                 } catch (e) {
                     console.warn('酷我失败：', e && e.message);
                 }
-                try {
-                    const m = await metaOf();
-                    return await miguPlayTask(m.name, m.artist, m.dur > 0 ? m.dur / 1000 : 0);
-                } catch (e) {
-                    console.warn('咪咕失败：', e && e.message);
+                if (!isByName && metingTrialCache
+                    && metingTrialCache.id === String(id)) {
+                    try {
+                        return await metingPlayTask(id, true)();
+                    } catch (e) {
+                        console.warn('meting 试听失败：', e && e.message);
+                    }
                 }
-                if (isByName) throw new Error('该曲暂无可播放源');
-                return previewPlayUrl(id);
-            }
-            async function gdCoverTask(id, picId) {
-                const d = await fetchDirectOrProxy(
-                    GD_BASE + '?types=pic&source=netease&id=' +
-                    encodeURIComponent(picId) + '&size=300',
-                    { timeout: RACE_TIMEOUT });
-                if (!d || !d.url) throw new Error('gdstudio 未返回封面');
-                if (isKnownStaleCover(d.url)) throw new Error('gdstudio 封面地址无效');
-                return { url: d.url };
+                throw new Error(isByName ? '该曲暂无可播放源' : '暂无可用播放源');
             }
             function coverDetailUrl(id) {
                 const sid = encodeURIComponent(id);
@@ -14349,28 +14207,6 @@ html.glass body::before {
                     currentSongs[idx].duration = ms;
                 }
                 return true;
-            }
-            const picIdMemo = new Map();
-            async function resolvePicId(song) {
-                if (!song) return '';
-                if (song.picIdExact && song.picId) return String(song.picId);
-                const key = normKey(song.name) + '|' +
-                            normKey(String(song.artistsname || '').split(/[,，、/／&]/)[0]);
-                if (picIdMemo.has(key)) return picIdMemo.get(key);
-                let found = '';
-                try {
-                    const q = song.name + (song.artistsname
-                        ? ' ' + String(song.artistsname).split(/[,，、/／&]/)[0] : '');
-                    const list = await neteaseSearch(q, 5);
-                    const hit = pickBestMatch(list, song.name, song.artistsname);
-                    if (hit) {
-                        found = hit.picId;
-                        song.picId = found;
-                        song.picIdExact = true;
-                    }
-                } catch (_) {}
-                picIdMemo.set(key, found);
-                return found;
             }
             function normalizeCoverUrl(u) {
                 if (!u || typeof u !== 'string') return u;
@@ -14464,20 +14300,16 @@ html.glass body::before {
                     }
                     return { url: r.url };
                 };
-                const byGd = async () => {
-                    const pid = (song && song.picIdExact && song.picId)
-                        ? song.picId
-                        : (song && await resolvePicId(song));
-                    if (!pid) throw new Error('未取到 pic_id');
-                    const r = await gdCoverTask(id, pid);
-                    return { url: normalizeCoverUrl(r.url) };
-                };
                 try {
                     return await byNetease();
                 } catch (e) {
-                    console.warn('网易封面失败，转 gdstudio：', e && e.message);
+                    console.warn('网易封面失败，改查酷我封面：', e && e.message);
                 }
-                return await byGd();
+                if (song && song.name) {
+                    const url = await kuwoRelatedCover(song.name, song.artistsname);
+                    if (url) return { url };
+                }
+                throw new Error('暂无可用封面');
             }
             async function proxiedText(target, timeoutMs) {
                 const ctrl = new AbortController();
@@ -14539,10 +14371,12 @@ html.glass body::before {
                     }
                     cands.push({ mid: mid, sc: sc, sec: sec, bad: VERSION_BAD.test(nm) });
                 };
-                if (!cands.length || cleanOnly) {
+                if (!cands.length) {
                     try {
-                        const d = await oiapiKuwo({ msg: (meta.name + ' ' + (meta.artist || '')).trim(), n: 5, br: 3 }, 4500);
-                        asKuwoArray(d && d.data).forEach(x => push(x.song, x.singer, x.id, x.time));
+                        const rows = await kuwoSearchOld(
+                            (meta.name + ' ' + (meta.artist || '')).trim());
+                        rows.forEach(r => push(r.name, r.artistsname, r.kwid,
+                            (Number(r.duration) || 0) / 1000));
                     } catch (_) {}
                 }
                 cands.sort((a, b) => b.sc - a.sc);
@@ -14552,41 +14386,197 @@ html.glass body::before {
                 }
                 return cands.length && cands[0].sc > 0 ? cands[0] : null;
             }
-            async function kuwoLrcOf(id) {
-                const meta = kuwoMetaOf(id);
-                if (!meta.name) throw new Error('缺少歌名');
-                const key = normName(meta.name) + '|' + normName(meta.artist);
-                let mid = kuwoIdMap.get(key);
-                if (!mid) {
-                    const hit = await kuwoResolveMid(meta);
-                    if (hit) {
-                        const sec = Number(hit.sec) || 0;
-                        if (meta.sec > 0 && sec > 0 && Math.abs(sec - meta.sec) > 12) {
-                            throw new Error('酷我版本时长不符');
-                        }
-                        mid = hit.mid;
+            function kuwoPcLrcQuery(mid, withLrcx) {
+                const raw = 'user=12345,web,web,web&requester=localhost&req=1&rid=MUSIC_' +
+                    String(mid || '').replace(/^MUSIC_/, '') +
+                    (withLrcx ? '&lrcx=1' : '');
+                const key = 'yeelion';
+                let bin = '';
+                for (let i = 0; i < raw.length; i++) {
+                    bin += String.fromCharCode(raw.charCodeAt(i) ^
+                        key.charCodeAt(i % key.length));
+                }
+                return btoa(bin);
+            }
+            async function kuwoPcLrcFetch(mid, withLrcx) {
+                // 查询串为 Base64，末尾可能有 '='，编码成 %3D 会被酷我判为非法请求
+                const target = 'https://newlyric.kuwo.cn/newlyric.lrc?' +
+                    kuwoPcLrcQuery(mid, withLrcx);
+                const ctrl = new AbortController();
+                const timer = setTimeout(() => ctrl.abort(), 9000);
+                let buf;
+                try {
+                    const res = await fetch(CF_PROXY + '?key=' +
+                        encodeURIComponent(CF_PROXY_KEY) +
+                        '&url=' + encodeURIComponent(target) +
+                        '&ref=' + encodeURIComponent('https://www.kuwo.cn/') +
+                        '&org=' + encodeURIComponent('https://www.kuwo.cn'),
+                        { signal: ctrl.signal });
+                    if (!res.ok) throw new Error('酷我歌词 HTTP ' + res.status);
+                    buf = new Uint8Array(await res.arrayBuffer());
+                } finally {
+                    clearTimeout(timer);
+                }
+                let pos = -1;
+                for (let i = 0; i + 3 < buf.length; i++) {
+                    if (buf[i] === 13 && buf[i + 1] === 10 &&
+                        buf[i + 2] === 13 && buf[i + 3] === 10) {
+                        pos = i + 4;
+                        break;
                     }
                 }
-                if (!mid) throw new Error('酷我无匹配歌曲');
-                mid = String(mid).replace(/^MUSIC_/, '');
-                kuwoIdMap.set(key, mid);
-                const d = await fetchDirectOrProxy(
-                    KUWO_LRC_API + encodeURIComponent(mid),
-                    { timeout: 7000, directFirst: true });
-                const list = (d && d.data && d.data.lrclist) || [];
-                const groups = [];
-                list.forEach(x => {
-                    const t = Number(x && x.time);
-                    const text = normalizeLyricText((x && x.lineLyric) || '').trim();
-                    if (!isFinite(t) || !text) return;
-                    const last = groups[groups.length - 1];
-                    if (last && Math.abs(last.time - t) < 0.02) last.lines.push(text);
-                    else groups.push({ time: t, lines: [text] });
+                if (pos < 0) throw new Error('酷我歌词格式异常');
+                const header = new TextDecoder('utf-8').decode(buf.slice(0, pos));
+                const stream = new Blob([buf.slice(pos)]).stream()
+                    .pipeThrough(new DecompressionStream('deflate'));
+                const bytes = new Uint8Array(
+                    await new Response(stream).arrayBuffer());
+                return {
+                    bytes: bytes,
+                    lrcx: /(?:^|\n)lrcx=1(?:\r?\n|$)/.test(header)
+                };
+            }
+            function decodeKuwoLrcx(text) {
+                const bin = atob(String(text || '').replace(/\s+/g, ''));
+                const key = 'yeelion';
+                const out = new Uint8Array(bin.length);
+                for (let i = 0; i < bin.length; i++) {
+                    out[i] = bin.charCodeAt(i) ^ key.charCodeAt(i % key.length);
+                }
+                return new TextDecoder('gb18030').decode(out);
+            }
+            function parseKuwoLrc(text) {
+                let offA = 1;
+                let offB = 1;
+                const tag = /\[kuwo:(\d+)\]/i.exec(text);
+                if (tag) {
+                    const v = parseInt(tag[1], 8);
+                    const a = Math.trunc(v / 10);
+                    const b = v % 10;
+                    if (a > 0 && b > 0) { offA = a; offB = b; }
+                }
+                const rows = [];
+                const lineRe = /^\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]\s*(.*)$/;
+                const wordRe = /<(-?\d+),(-?\d+)>([^<]*)/g;
+                text.split(/\r?\n/).forEach((line) => {
+                    const lm = lineRe.exec(line.trim());
+                    if (!lm) return;
+                    const frac = lm[3]
+                        ? parseInt((lm[3] + '000').slice(0, 3), 10) / 1000 : 0;
+                    const base = parseInt(lm[1], 10) * 60 +
+                        parseInt(lm[2], 10) + frac;
+                    const content = lm[4] || '';
+                    if (!content.trim()) return;
+                    if (/^<0,0>/.test(content.trim())) return;
+                    const chars = [];
+                    let hasWord = false;
+                    let m;
+                    wordRe.lastIndex = 0;
+                    while ((m = wordRe.exec(content)) !== null) {
+                        hasWord = true;
+                        const c = normalizeLyricText(m[3] || '');
+                        if (!c) continue;
+                        const a = parseInt(m[1], 10);
+                        const b = parseInt(m[2], 10);
+                        chars.push({
+                            t: Math.max(0, base +
+                                Math.abs((a + b) / (offA * 2)) / 1000),
+                            d: Math.abs((a - b) / (offB * 2)) / 1000,
+                            c: c
+                        });
+                    }
+                    if (hasWord) {
+                        if (!chars.length) return;
+                        const body = normalizeLyricText(
+                            chars.map(x => x.c).join('')).trim();
+                        if (!body) return;
+                        rows.push({
+                            time: Math.max(0, base),
+                            text: body,
+                            chars: chars
+                        });
+                        return;
+                    }
+                    const plain = normalizeLyricText(content).trim();
+                    if (plain) rows.push({ time: Math.max(0, base), text: plain });
                 });
-                groups.sort((a, b) => a.time - b.time);
+                rows.sort((a, b) => a.time - b.time);
+                return rows;
+            }
+            async function kuwoPcLrcByMid(mid) {
+                if (typeof DecompressionStream !== 'function') {
+                    throw new Error('浏览器不支持歌词解压');
+                }
+                let lastErr = null;
+                for (const withLrcx of [true, true, false]) {
+                    try {
+                        const got = await kuwoPcLrcFetch(mid, withLrcx);
+                        let text;
+                        if (got.lrcx) {
+                            text = decodeKuwoLrcx(
+                                new TextDecoder('utf-8').decode(got.bytes));
+                        } else {
+                            text = new TextDecoder('gb18030').decode(got.bytes);
+                        }
+                        const rows = parseKuwoLrc(text);
+                        if (rows.length) return rows;
+                    } catch (e) {
+                        lastErr = e;
+                        if (withLrcx) {
+                            await new Promise(r => setTimeout(r, 250));
+                        }
+                    }
+                }
+                throw lastErr || new Error('酷我PC无歌词');
+            }
+            async function kuwoLrcOf(id) {
+                const sid = String(id || '');
+                const meta = kuwoMetaOf(id);
+                const directMid = /^kw_(\d+)$/i.test(sid) ? sid.slice(3) : '';
+                const key = normName(meta.name) + '|' + normName(meta.artist);
+                let mid = directMid;
+                if (!mid) {
+                    if (!meta.name) throw new Error('缺少歌名');
+                    mid = kuwoIdMap.get(key);
+                    if (!mid) {
+                        const hit = await kuwoResolveMid(meta);
+                        if (hit) {
+                            const sec = Number(hit.sec) || 0;
+                            if (meta.sec > 0 && sec > 0 && Math.abs(sec - meta.sec) > 12) {
+                                throw new Error('酷我版本时长不符');
+                            }
+                            mid = hit.mid;
+                        }
+                    }
+                    if (!mid) throw new Error('酷我无匹配歌曲');
+                    mid = String(mid).replace(/^MUSIC_/, '');
+                    kuwoIdMap.set(key, mid);
+                }
                 const flat = [];
-                groups.forEach(g => g.lines.forEach(line =>
-                    flat.push({ time: g.time, text: line })));
+                try {
+                    const pc = await kuwoPcLrcByMid(mid);
+                    pc.forEach(x => flat.push(x));
+                } catch (_) {}
+                if (!flat.length) {
+                    try {
+                        const d = await fetchDirectOrProxy(
+                            KUWO_LRC_API + encodeURIComponent(mid),
+                            { timeout: 7000, directFirst: true });
+                        const list = (d && d.data && d.data.lrclist) || [];
+                        const groups = [];
+                        list.forEach(x => {
+                            const t = Number(x && x.time);
+                            const text = normalizeLyricText((x && x.lineLyric) || '').trim();
+                            if (!isFinite(t) || !text) return;
+                            const last = groups[groups.length - 1];
+                            if (last && Math.abs(last.time - t) < 0.02) last.lines.push(text);
+                            else groups.push({ time: t, lines: [text] });
+                        });
+                        groups.sort((a, b) => a.time - b.time);
+                        groups.forEach(g => g.lines.forEach(line =>
+                            flat.push({ time: g.time, text: line })));
+                    } catch (_) {}
+                }
                 const cjkRatio = (s) => {
                     const all = String(s || '').replace(/\s/g, '');
                     if (!all) return 0;
@@ -14645,11 +14635,13 @@ html.glass body::before {
                 const trans = [];
                 flat.forEach((x, i) => {
                     if (skip.has(i)) return;
-                    rows.push({ time: x.time, text: x.text });
+                    rows.push(x.chars && x.chars.length > 1
+                        ? { time: x.time, text: x.text, chars: x.chars }
+                        : { time: x.time, text: x.text });
                     trans.push(transMap.get(i) || '');
                 });
                 if (!rows.length) throw new Error('酷我无歌词');
-                return { rows: rows, trans: trans, timed: true };
+                return { rows: rows, trans: trans, timed: rows.some(r => r && r.chars && r.chars.length > 1) };
             }
             function pickNeteaseLrcRow(rows, name, artist, expectSec) {
                 const wantName = normName(name);
@@ -14730,104 +14722,6 @@ html.glass body::before {
                 A.forEach(c => { if (B.has(c)) hit++; });
                 return hit / (A.size + B.size - hit);
             }
-            const QQ_SEARCH = 'https://c.y.qq.com/soso/fcgi-bin/client_search_cp?format=json&p=1&n=';
-            const QQ_LRC = 'https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?format=json&nobase64=1&g_tk=5381&songmid=';
-            function decodeHtmlEntities(s) {
-                const t = String(s || '');
-                if (t.indexOf('&') < 0) return t;
-                const ta = document.createElement('textarea');
-                ta.innerHTML = t;
-                return ta.value;
-            }
-            async function qqSearchSongs(q, n) {
-                const d = await fetchDirectOrProxy(
-                    QQ_SEARCH + (n || 15) + '&w=' + encodeURIComponent(q),
-                    { timeout: 12000, proxyFirst: true });
-                const list = (((d || {}).data || {}).song || {}).list || [];
-                return list.map(x => ({
-                    id: x.songmid,
-                    name: x.songname || x.title || '',
-                    artistsname: (x.singer || []).map(v => v.name).join('/'),
-                    duration: (Number(x.interval) || 0) * 1000,
-                    album: x.albumname || ''
-                }));
-            }
-            function rankQqLrcRows(rows, name, artist, expectSec) {
-                const wantName = normName(name);
-                const wantArts = artistTokensOf(artist);
-                const qBad = VERSION_BAD.test(String(name || ''));
-                const wantSec = Number(expectSec) || 0;
-                const cands = [];
-                (rows || []).forEach((r, i) => {
-                    const n = normName(r.name);
-                    if (!n || !wantName) return;
-                    const sim = nameSimilar(r.name, name);
-                    let sc = -i * 1.5;
-                    if (n === wantName) sc += 100;
-                    else if (n.indexOf(wantName) >= 0 || wantName.indexOf(n) >= 0) sc += 45;
-                    else if (sim >= 0.62) sc += Math.round(sim * 80);
-                    else return;
-                    const got = artistTokensOf(r.artistsname);
-                    const artistHit = wantArts.length && got.length && got.some(
-                        a => wantArts.some(b => a === b ||
-                            a.indexOf(b) >= 0 || b.indexOf(a) >= 0));
-                    if (artistHit) sc += 30;
-                    else if (wantArts.length && got.length) sc -= 15;
-                    if (VERSION_BAD.test(String(r.name || '')) && !qBad) sc -= 45;
-                    const sec = (Number(r.duration) || 0) / 1000;
-                    if (wantSec > 0 && sec > 0) {
-                        const diff = Math.abs(sec - wantSec);
-                        if (diff <= 5) sc += 30;
-                        else if (diff <= 20) sc += 10;
-                        else sc -= Math.min(120, Math.round(diff * 1.5));
-                    }
-                    if (sc > 0) cands.push({ row: r, sc: sc });
-                });
-                cands.sort((a, b) => b.sc - a.sc);
-                return cands;
-            }
-            async function qqLrcOf(mid) {
-                const d = await fetchDirectOrProxy(
-                    QQ_LRC + encodeURIComponent(mid),
-                    { timeout: 10000, forceProxy: true });
-                const raw = decodeHtmlEntities(d && d.lyric);
-                if (!raw) throw new Error('QQ 未返回歌词');
-                const rows = parseLyrics(raw);
-                if (!rows.length) throw new Error('歌词解析为空');
-                const trans = transRowsOf(decodeHtmlEntities(d && d.trans), rows);
-                return { rows, trans };
-            }
-            async function thirdPartyLrcOf(id) {
-                const meta = kuwoMetaOf(id);
-                if (!meta.name) throw new Error('缺少歌名');
-                const wantSec = Number(meta.sec) || 0;
-                const clean = String(meta.name)
-                    .replace(PAREN_STRIP_RE, '').trim() || meta.name;
-                const queries = [];
-                if (meta.artist) queries.push(clean + ' ' + meta.artist);
-                queries.push(clean);
-                if (clean !== meta.name) queries.push(meta.name);
-                const batches = await Promise.all(queries.map(q =>
-                    qqSearchSongs(q, 15).catch(() => [])));
-                const byId = new Map();
-                batches.forEach(rows => {
-                    rankQqLrcRows(rows, meta.name, meta.artist, wantSec)
-                        .forEach(c => {
-                            const old = byId.get(c.row.id);
-                            if (!old || c.sc > old.sc) byId.set(c.row.id, c);
-                        });
-                });
-                const cands = Array.from(byId.values())
-                    .sort((a, b) => b.sc - a.sc);
-                for (const c of cands.slice(0, 4)) {
-                    try {
-                        const got = await qqLrcOf(c.row.id);
-                        if (lyricTooShort(got.rows, wantSec)) continue;
-                        return got;
-                    } catch (_) {}
-                }
-                return await neteaseLrcFallbackByMeta(id);
-            }
             const neteaseMetaMemo = new Map();
             function neteaseLrcFallbackByMeta(id) {
                 const key = String(id);
@@ -14866,18 +14760,6 @@ html.glass body::before {
                     return await fetchNeteaseBest(hit.id);
                 }
                 throw new Error('网易无匹配歌词');
-            }
-            async function fetchGdLrc(id) {
-                const d = await fetchDirectOrProxy(
-                    GD_BASE + '?types=lyric&source=netease&id=' +
-                    encodeURIComponent(id),
-                    { timeout: RACE_TIMEOUT });
-                if (!d || !d.lyric) throw new Error('gdstudio 未返回歌词');
-                const rows = parseLyrics(d.lyric);
-                if (!rows.length) throw new Error('歌词解析为空');
-                const rawTrans = pickTransRaw(d);
-                const trans = transRowsOf(rawTrans, rows);
-                return { rows, trans };
             }
             function parseYRC(raw) {
                 const rows = [];
@@ -14918,12 +14800,6 @@ html.glass body::before {
                 if (!s || s.length > 60) return false;
                 if (/^(纯音乐|instrumental)$/i.test(s)) return true;
                 return PURE_LRC_RE.test(s) && PURE_LRC_TAIL.test(s);
-            }
-            function lyricTooShort(rows, sec) {
-                if (!(sec > 40) || !rows || rows.length < 6) return false;
-                const last = Number(rows[rows.length - 1] && rows[rows.length - 1].time);
-                if (!isFinite(last) || last <= 0) return false;
-                return last < sec * 0.45;
             }
             function lyricTooLong(rows) {
                 const sec = (currentSong && Number(currentSong.duration))
@@ -15193,20 +15069,20 @@ html.glass body::before {
                     };
                     const jobs = [];
                     if (key.indexOf('kw_') === 0) {
-                        jobs.push({ pri: 5, run: () => neteaseLrcFallbackByMeta(id), delay: 200 });
-                        jobs.push({ pri: 4, run: () => thirdPartyLrcOf(id) });
-                        jobs.push({ pri: 1, run: () => kuwoLrcOf(id), delay: 900 });
+                        const kwNum = /^kw_\d+$/.test(key);
+                        jobs.push({ pri: kwNum ? 6 : 1, run: () => kuwoLrcOf(id),
+                            delay: kwNum ? 0 : 900 });
+                        jobs.push({ pri: kwNum ? 1 : 5, run: () => neteaseLrcFallbackByMeta(id),
+                            delay: kwNum ? 900 : 200 });
                     } else if (/^\d+$/.test(key)) {
                         const sameSong = currentSong && String(currentSong.id) === key;
-                        const fromOther = sameSong &&
-                            (currentSong.audioFrom === 'kuwo' || currentSong.audioFrom === 'migu');
+                        const fromOther = sameSong && currentSong.audioFrom === 'kuwo';
                         jobs.push({ pri: 4, run: () => fetchNeteaseBest(id) });
                         jobs.push({ pri: 1, run: () => kuwoLrcOf(id),
                             delay: fromOther ? 900 : 600 });
-                        jobs.push({ pri: 0, run: () => fetchGdLrc(id), delay: 1200 });
                         jobs.push({ pri: 0, run: () => neteaseLrcFallbackByMeta(id), delay: 4200 });
                     } else {
-                        jobs.push({ pri: 2, run: () => thirdPartyLrcOf(id) });
+                        jobs.push({ pri: 2, run: () => neteaseLrcFallbackByMeta(id) });
                         jobs.push({ pri: 1, run: () => kuwoLrcOf(id), delay: 900 });
                     }
                     let bestPri = -1;
@@ -15738,7 +15614,7 @@ html.glass body::before {
                 let p = 0;
                 if (line) {
                     p = coverLineProgress(line, idx, currentTime);
-                    const scanP = (!uniformFallback && !lyricsHasTiming) ? 1 : p;
+                    const scanP = (!uniformFallback && !hasCharTiming(line)) ? 1 : p;
                     setScan(coverLyricText.firstElementChild || coverLyricText, scanP);
                 } else if (!coverLyricScroll) {
                     return;
@@ -15853,7 +15729,7 @@ html.glass body::before {
                 let progress;
                 if (hasCharTiming(line)) {
                     progress = charProgressOf(line, currentTime);
-                } else if (!uniformFallback && !lyricsHasTiming) {
+                } else if (!uniformFallback) {
                     progress = 1;
                 } else {
                     const next = lyricsData[idx + 1];
@@ -16184,38 +16060,6 @@ html.glass body::before {
             let autoplayBlocked = false;
             let prevPlayedSong = null;
             let failBackSong = null;
-            const FAIL_KEY = 'mky_playFail';
-            const FAIL_KEEP = 20;
-            let failedIds = new Set();
-            function loadFailedIds() {
-                failedIds = new Set(readFailedArr().map(String));
-            }
-            function readFailedArr() {
-                try { return JSON.parse(MKYStore.get(FAIL_KEY)) || []; }
-                catch (_) { return []; }
-            }
-            function markFailed(id) {
-                const sid = String(id || '');
-                if (!sid) return;
-                try {
-                    const next = [sid, ...readFailedArr().filter(x => String(x) !== sid)]
-                        .slice(0, FAIL_KEEP);
-                    MKYStore.set(FAIL_KEY, JSON.stringify(next));
-                } catch (_) {}
-                failedIds.add(sid);
-            }
-            function isKnownBad(id) {
-                return failedIds.has(String(id || ''));
-            }
-            function forgiveFailed(id) {
-                const sid = String(id || '');
-                if (!sid || !failedIds.has(sid)) return;
-                failedIds.delete(sid);
-                try {
-                    MKYStore.set(FAIL_KEY,
-                        JSON.stringify(readFailedArr().filter(x => String(x) !== sid)));
-                } catch (_) {}
-            }
             function handleAutoplayBlocked() {
                 playStarting = false;
                 isPlaying = false;
@@ -16293,7 +16137,6 @@ html.glass body::before {
                 isPlaying = false;
                 updatePlayButtons();
                 setCoverSpin(false);
-                if (failedId) markFailed(failedId);
                 const name = (song && song.name) || '这首歌';
                 failStreak++;
                 if (failStreak > 3) {
@@ -16346,13 +16189,12 @@ html.glass body::before {
                 resumeSaveMuted = false;
                 if (currentSong && String(currentSong.id) !== String(song.id)) {
                     lastSong = currentSong;
-                    if (!isKnownBad(currentSong.id)) prevPlayedSong = currentSong;
+                    prevPlayedSong = currentSong;
                 } else if (!lastSong) {
                     lastSong = currentSong;
                 }
                 if (!fromFallback) {
                     fallbackGuard = false;
-                    forgiveFailed(song.id);
                 }
                 let pendingTeardown = null;
                 function dropPendingTeardown() {
@@ -16913,7 +16755,7 @@ html.glass body::before {
                 const pool = shufflePool();
                 if (pool.length < 2) return '';
                 const hit = songAtId(shuffleNextId);
-                if (hit && hit.at !== currentIndex && !isKnownBad(shuffleNextId)) {
+                if (hit && hit.at !== currentIndex) {
                     return shuffleNextId;
                 }
                 const pos = pickShuffleIndex(currentIndex);
@@ -16950,8 +16792,7 @@ html.glass body::before {
                 }
                 let pick = shuffleBag.shift();
                 const good = i => i !== undefined
-                    && i !== avoidIdx
-                    && !isKnownBad(pool[i] && pool[i].id);
+                    && i !== avoidIdx;
                 let scanned = 0;
                 while (!good(pick) && scanned < len && shuffleBag.length > 0) {
                     scanned++;
@@ -16960,7 +16801,7 @@ html.glass body::before {
                 }
                 if (good(pick)) return pick;
                 for (let i = 0; i < len; i++) {
-                    if (i !== avoidIdx && !isKnownBad(pool[i] && pool[i].id)) return i;
+                    if (i !== avoidIdx) return i;
                 }
                 let any = Math.floor(Math.random() * len);
                 if (any === avoidIdx) any = (any + 1) % len;
@@ -18713,6 +18554,7 @@ html.glass body::before {
                 });
             }
             function init() {
+                try { MKYStore.remove('mky_playFail'); } catch (_) {}
                 applyTheme(getThemeMode());
                 initMduiTheme();
                 initDialogPrimaryActions();
@@ -18725,7 +18567,6 @@ html.glass body::before {
                 bindHeaderTips();
                 loadFavorites();
                 loadPlaylists();
-                loadFailedIds();
                 loadTranslationPref();
                 loadUniformPref();
                 bindMediaSession();
